@@ -1,0 +1,10 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>기도나무 성장 미리보기</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:24px 18px 40px;max-width:580px;color:#344b3e;background:#f7f6f1;font:16px system-ui,sans-serif}h1{font:600 24px Georgia,serif}canvas{display:block;width:100%;border-radius:18px;aspect-ratio:1}label{display:flex;align-items:center;justify-content:space-between;margin-top:16px}select,input{font:inherit;max-width:60%;accent-color:#67856a}select{padding:6px;border-radius:6px}a{color:#506f5a}
+</style><h1>기도나무 성장 미리보기</h1><canvas role="img" aria-label="성장 단계별 기도나무"></canvas><label>성장 단계<select id="age"></select></label><label>응답 열매<input id="fruit" type="range" min="0" max="12" value="0"></label><label>기도의 빛<input id="light" type="range" min="0" max="5" value="0"></label><p><a href="./">프레이포유 홈</a></p><script type="module">
+import {mountTree,stages} from './prayer-tree.mjs';
+const age=document.querySelector('#age'), fruit=document.querySelector('#fruit'), light=document.querySelector('#light');
+for(const [d,name] of [...stages,[47,'두 번째 나무 성장'],[60,'두 그루 완성']])age.add(new Option(d+'일 · '+name,d));
+let stop;function paint(){stop?.();stop=mountTree(document.querySelector('canvas'),Number(age.value),Number(fruit.value),Number(light.value))}
+document.addEventListener('input',paint);paint();
+</script></html>

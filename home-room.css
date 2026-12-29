@@ -1,0 +1,149 @@
+.room-home{width:100%;margin-inline:auto}
+.tree-home{max-width:760px;margin:auto;text-align:center}
+.tree-illustration{position:relative;overflow:hidden;border-radius:20px;width:min(100%,62vh);margin-inline:auto}
+.tree-illustration canvas{display:block;width:100%;aspect-ratio:1;height:auto}
+.answer-toggle{margin-left:auto;background:#fff;border:1px solid #d9e1d4;border-radius:1em;color:#536c56;padding:4px 9px;white-space:nowrap}.answer-toggle[aria-pressed=true]{background:#f3eddb;color:#815a35}
+.tree-start{display:inline-flex;align-items:center;justify-content:center;min-height:48px;margin-top:18px;padding:0 25px;border:1px solid #dce5dc;border-radius:999px;background:#fff;color:#294b3b;font:inherit;font-weight:700;white-space:nowrap;box-shadow:0 4px 16px rgba(50,73,49,.08);cursor:pointer}
+.tree-start:hover{background:#f5f9f4}
+.tree-start:active{background:#eaf1e4}
+@media(prefers-reduced-motion:reduce){.tree-light{transition:none}}
+.tree-home .home-prayers{text-align:left}
+.room-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px;min-height:36px}
+.room-title h1{min-width:0;overflow-wrap:anywhere;font-size:clamp(1rem,1.6vw,1.25rem);font-weight:650;letter-spacing:-.035em}
+.home-brand .room-title{display:grid;grid-template-columns:44px minmax(0,1fr) 44px}
+.home-brand .room-title h1{grid-column:2;text-align:center}
+.room-palette{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-block:-4px;border:0;border-radius:10px;background:transparent;font:inherit;font-size:1.25rem}
+.room-palette:hover{background:#e7eee4}
+.room-page .main{padding-top:12px;padding-inline:clamp(9px,2vw,28px)}
+.room-page .content{max-width:1450px}
+.room-page .topbar{margin-bottom:2px}
+.home-brand .topbar{margin-bottom:22px}
+body:not(.home-brand) .topbar{display:none}
+body:not(.home-brand) .side-label{margin-top:0}
+.room-card{padding:9px;background:#fbfaf3;border:1px solid #d9e4d7;border-radius:21px;box-shadow:0 10px 24px #304e3511;overflow:hidden}
+.room-scene{position:relative;height:clamp(340px,73vh,760px);height:clamp(340px,73svh,760px);container-type:size}
+.room-card canvas{display:block;width:100%;height:100%;border-radius:13px;image-rendering:pixelated;background:linear-gradient(var(--room-sky,#dbeada) 50%,var(--room-ground,#c9dccb) 50%)}
+.prayer-bubble{position:absolute;top:var(--prayer-anchor,40%);left:48%;transform:translate(-50%,-100%);display:block;min-height:44px;padding:6px 14px;border:1px solid #476754;border-radius:24px;background:#fffbee;color:#264635;font:inherit;font-size:.87rem;font-weight:750;white-space:nowrap;box-shadow:0 3px 0 #334b3930;z-index:1}
+.prayer-bubble::after{content:'';position:absolute;left:calc(50% - 5px);bottom:-5px;width:9px;height:9px;background:#fffbee;border-right:1px solid #476754;border-bottom:1px solid #476754;transform:rotate(45deg)}
+.prayer-bubble:hover{background:#fff}
+.prayer-bubble:hover::after{background:#fff}
+.room-caption{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 8px 8px;font-size:.88rem;color:#53655b}
+.room-caption span:first-child{font-weight:700;color:#324e40}
+.room-custom{margin:4px 8px 6px;border-top:1px solid #dbe5d9;padding-top:8px}
+.room-custom p{font-size:.82rem;color:#546d60;margin:10px 0}
+.room-prayers{max-width:none;margin:22px 0 0}
+.room-prayers .section-head .link{color:#426451;padding:8px}
+.room-editor-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}
+.room-editor-actions .btn:disabled{opacity:.45;cursor:default}
+.prayer-edit-screen{width:min(100%,760px);margin-inline:auto}
+.prayer-edit-screen h1{margin-bottom:16px}
+.prayer-edit-screen .app-notice:not(:empty){margin-top:10px}
+@media(max-width:480px){
+ .room-title{gap:9px}
+ .room-scene{height:clamp(340px,58vh,480px);height:clamp(340px,58svh,480px)}
+}
+.shop-heading{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:3px 0 12px}
+.shop-heading strong{font-size:1.15rem;color:#3b654e}
+.shop-heading [role=group],.shop-categories{display:flex;flex-wrap:wrap;gap:6px}
+.shop-heading button,.shop-categories button{border:1px solid #d4dfd3;background:#fff;color:#34594b;border-radius:9px;font:inherit;font-size:.88rem;min-height:42px;padding:5px 12px;cursor:pointer}
+.shop-heading button[aria-pressed=true],.shop-categories button[aria-pressed=true]{background:#dcebdc;border-color:#60816d;font-weight:700}
+.shop-categories{padding:0 0 12px}
+.shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,126px),1fr));gap:7px}
+.shop-item{text-align:left;border:1px solid #dae3d8;background:#fff;border-radius:10px;padding:10px;color:#294439;min-height:62px;cursor:pointer;font:inherit}
+.shop-item b,.shop-item small{display:block;overflow-wrap:anywhere}
+.shop-item small{color:#556e61;font-size:.81rem;margin-top:4px}
+.shop-item[aria-pressed=true]{background:#e3eee1;border-color:#52785f}
+.shop-item[data-equipped] small{color:#266044;font-weight:700}
+.shop-item[data-locked]{background:#f2f3ef}
+.shop-item[data-locked][aria-pressed=true]{border-color:#64716b}
+.shop-action{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px}
+.shop-status{min-height:1.3em}
+.shop-action button:disabled{opacity:.48;cursor:default}
+.seed-history{list-style:none;padding:0;margin:10px 0 0}
+.seed-history li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #e0e9df}
+.seed-history li small{display:block;color:#586e63;margin-top:4px}
+.seed-credit{color:#30754d}
+
+/* 중보기도: 내가 이어서 기도하는 화면 */
+.header-actions{display:flex;align-items:center;justify-content:flex-end}
+.detail-header.pray-header{grid-template-columns:110px 1fr 110px}
+.header-actions .link{font-size:13px;color:#547968;white-space:nowrap;padding:10px 4px}
+.today-mini{border:0;background:none;padding:6px 0;color:#667f6d;font-size:13px}
+.card-progress{align-items:center}
+.pray-card .prayer-line{font-size:17px;line-height:1.65}
+.pray-card .my-settings{width:auto;padding:8px 10px;font-size:13px}
+.pray-dock{position:sticky;bottom:0;z-index:1;margin-top:14px;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--paper)}
+.pray-dock .card-controls{margin-top:0}
+.music-bar{display:flex;align-items:center;gap:14px;margin-top:10px}
+.music-bar button{border:0;background:none;min-height:44px;padding:0 4px;color:#547968;font-weight:600;font-size:13px;white-space:nowrap}
+.music-bar input{flex:1;min-width:0;accent-color:#547968}
+.pray-empty{text-align:center}
+.today-line{display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:4px 2px 14px;color:#667f6d;font-size:14px}
+.pray-all{width:100%}
+.row-remove{display:none}
+#manualPrayerForm .row-remove{display:inline-block;border:0;background:none;color:#a0594c;font-size:12px;padding:8px}
+.remove-person{display:block;margin:18px auto 0;color:#a0594c}
+#import-text{min-height:190px}
+.import-count{margin:18px 0 8px;font-size:14px;line-height:1.6}
+.import-warn{color:#a0594c;font-size:13px;line-height:1.6;margin:6px 0}
+.import-lines{list-style:none;margin:0;padding:0}
+.import-lines li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0 5px 14px;font-size:14px;line-height:1.5}
+.import-lines li>span{min-width:0;overflow-wrap:anywhere}
+.import-lines .import-name{padding-left:0;margin-top:10px;border-top:1px solid var(--line);font-weight:700}
+.import-lines .import-skip span{color:#a3afa4;text-decoration:line-through}
+.import-lines li>span{flex:1}
+.import-lines li>b{flex:none;min-width:20px;color:#81978a;font-weight:600}
+.import-lines .import-prayer{padding-left:4px}
+.kind-pick{flex:none;display:flex;border:1px solid #d3ddd3;border-radius:10px;overflow:hidden;background:#fff}
+.kind-pick button{border:0;background:none;min-height:38px;padding:0 10px;color:#7a8b80;font-size:12px;font-weight:600}
+.kind-pick button[aria-pressed=true]{background:#547968;color:#fff}
+.size-pick{display:flex;gap:8px;margin-bottom:14px}
+.size-pick button{flex:1;min-height:48px;border:1px solid #d3ddd3;border-radius:12px;background:#fff;color:#436553;font-weight:600}
+.size-pick button[aria-pressed=true]{background:#547968;border-color:#547968;color:#fff}
+body:not(.room-page) #app>:not(.detail-header):not(.pray-dock),#modal .modal{zoom:var(--text-size,1)}
+/* iPhone zooms the page when a focused field is smaller than 16px */
+input:not([type=checkbox]):not([type=range]),textarea,select{font-size:16px!important}
+html{-webkit-text-size-adjust:100%;touch-action:manipulation}
+
+/* 홈: 나무 그림이 화면을 가득 채우고 그 위에 이름, MY, 시작 버튼만 있는 고정 화면 */
+.shell{display:block;max-width:none}
+.home-fixed{height:100dvh;overflow:hidden}
+.home-fixed .main{height:100dvh;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 22px calc(32px + env(safe-area-inset-bottom))}
+.home-fixed .topbar{flex:none;margin-bottom:0;position:relative;z-index:1}
+.home-fixed .content{flex:1;min-height:0;width:100%;max-width:none;display:flex;flex-direction:column}
+.home-fixed .content>.app-notice{position:relative;z-index:1}
+.home-fixed .content>.app-notice:empty{display:none}
+.home-fixed #app{flex:1;min-height:0}
+.home-fixed .tree-home{height:100%;max-width:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.home-fixed .tree-illustration{position:fixed;inset:0;width:100%;height:100dvh;border-radius:0}
+.home-fixed .tree-illustration canvas{width:100%;height:100%;aspect-ratio:auto}
+.home-fixed .tree-home>small{position:relative;color:#3f5a47}
+.home-fixed .tree-start{position:relative;flex:none;min-height:54px;padding-inline:38px;font-size:16px}
+.crumb{font-family:Georgia,serif;font-size:19px;color:#436553;font-weight:bold}
+
+.groups-page .content>#notice:not(:empty){display:block}
+/* 이전·다음 버튼과 음악은 카드 길이와 상관없이 늘 화면 아래 같은 자리 */
+.group-detail .main{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:0}
+.group-detail .content{flex:1;width:100%;display:flex;flex-direction:column}
+.group-detail #app{flex:1;display:flex;flex-direction:column}
+.group-detail .pray-dock{margin-top:auto}
+.group-detail .pray-card{margin-bottom:14px}
+/* 하단 메뉴 대신 화면마다 두는 이동 버튼 */
+.to-my{border:0;background:none;min-width:44px;min-height:44px;padding:0 6px;color:#436553;font-weight:700;font-size:15px;letter-spacing:.04em}
+.header-link{border:0;background:none;min-height:44px;padding:0 4px;color:#547968;font-size:14px;font-weight:600;text-align:left;white-space:nowrap}
+.header-link.end{text-align:right}
+.my-top{margin-bottom:22px}
+.groups-page:not(.group-detail) .detail-header{margin-bottom:16px}
+@media(min-width:851px){body:not(.room-page) .content{max-width:680px}}
+@media(max-width:850px){.main{padding-bottom:40px}}
+/* 유튜브 음악: 재생 중에는 플레이어가 보여야 한다 */
+#music-player{display:none}
+.yt-on.groups-page #music-player{display:block;position:sticky;bottom:0;z-index:1;height:210px;padding-bottom:10px;background:var(--paper)}
+#music-player iframe{display:block;width:100%;height:200px;border:0;border-radius:12px}
+.yt-on.group-detail .pray-dock{bottom:210px;padding-bottom:6px}
+.music-bar{gap:10px}
+/* 오늘의 말씀: 수채화 하늘에 쓴 글씨처럼 */
+.day-verse{position:relative;z-index:1;margin:clamp(14px,5dvh,46px) auto auto;max-width:330px;color:#7b7355;font-family:'Gowun Batang',serif;text-align:center;word-break:keep-all;text-wrap:balance}
+.day-verse blockquote{margin:0;font-size:21px;line-height:1.7}
+.day-verse figcaption{margin-top:8px;font-size:15px;opacity:.85}
+@media(max-height:620px){.day-verse blockquote{font-size:15.5px;line-height:1.55}.day-verse{margin-top:6px}.day-verse figcaption{margin-top:3px;font-size:13px}}
