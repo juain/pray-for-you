@@ -27,7 +27,14 @@ export function missing(have,cards){
  for(const p of cards.flatMap(c=>c.prayers))if(![...have,...out].some(x=>same(x.content,p.content)))out.push(p);
  return out;
 }
-export async function mergeCards(client,keep,others,mine){
+// Groups that will see the merged card, when that is more than saw each card before.
+export function widerAudience(cards,mine){
+ const seen=c=>c.groupIds.filter(id=>id!==mine), all=[...new Set(cards.flatMap(seen))];
+ return cards.some(c=>seen(c).length<all.length)?all:[];
+}
+// `shown` holds the groups the user was told about; topics never reach a group that was not named.
+export async function mergeCards(client,keep,others,mine,shown=[]){
+ if(widerAudience([keep,...others],mine).some(id=>!shown.includes(id)))throw new Error('audience not confirmed');
  const add=missing(keep.prayers,others);
  if(add.length)need(await client.from('manual_prayers').insert(add.map(p=>({group_id:keep.home,member_id:keep.id,content:p.content,urgent:!!p.urgent,updated_at:p.updated_at}))).select('id'));
  await link(client,keep.id,[...new Set(others.flatMap(c=>c.groupIds))].filter(id=>id!==mine&&!keep.groupIds.includes(id)));
@@ -36,6 +43,10 @@ export async function mergeCards(client,keep,others,mine){
 export async function takeCards(client,cards,own,save){
  for(const p of missing(own,cards))await save(client,{text:p.content,scope:'private',urgent:!!p.urgent});
  for(const card of cards)await removeCard(client,card.id);
+}
+// The card that pasted topics may join: only one whose readers are exactly the chosen group's.
+export function sameAudience(rows,target,homes,links){
+ return rows.find(x=>homes.get(x.member_id)===target&&!links.has(x.member_id))?.member_id;
 }
 // What can be taken out of a card: whole topics, or single names of a topic that is only a list of names.
 export function pieces(card,isName,noName){

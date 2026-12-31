@@ -9,7 +9,7 @@ import { makeCards , sortGroups, groupRank } from './cards.mjs?v=4';
 import { parseList, groupCards, splitSection, NO_NAME, isName } from './prayer-import.mjs?v=7';
 import { music, startMusic, stopMusic, setVolume, setLink, parseLink, isYouTube } from './prayer-music.mjs?v=title-1';
 import { ensureProfile } from './profile.mjs';
-import { placeCard, mergeCards, takeCards, missing, alike, pieces, splitCard } from './card-organize.mjs?v=3';
+import { placeCard, mergeCards, takeCards, missing, alike, pieces, splitCard, widerAudience, sameAudience } from './card-organize.mjs?v=4';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -326,7 +326,10 @@ function askOrganize(kind){
   const options=groupPick(list);
   modal(`${head('그룹으로 묶기')}<form id="organize-group"><p>${names}</p>${options?`<p class="field">어느 그룹에 넣을까요? <small>여러 개 골라도 돼요</small></p><div class="group-pick">${options}</div>`:''}<label class="field" for="organize-name">새 그룹 만들기</label><input class="input" id="organize-name" maxlength="100" placeholder="예: 청년부"><p class="hint">여러 그룹에 넣어도 카드는 한 장이고, 기도할 때도 한 번만 나와요. 초대한 그룹원이 있는 그룹이면 그분들도 함께 봐요.</p>${foot('저장')}`);
  }
- else if(kind==='merge')modal(`${head('한 장으로 합치기')}<form id="organize-merge"><label class="field" for="organize-keep">남길 카드</label><select class="input" id="organize-keep">${list.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} · ${esc(cardLabel(c))}</option>`).join('')}</select><p>기도제목 ${missing([],list).length}개가 한 장에 모여요. 똑같은 기도제목은 하나만 남아요.</p><p class="hint">남은 카드 한 장이 원래 있던 그룹에 모두 보여요. 나중에 ‘카드 나누기’로 다시 나눌 수 있어요.</p>${foot('합치기')}`);
+ else if(kind==='merge'){
+  const wider=widerAudience(list,myList()?.id), names=wider.map(id=>`‘${esc(groupLabel(groups.find(g=>g.id===id)))}’`).join(', ');
+  modal(`${head('한 장으로 합치기')}<form id="organize-merge" data-shown="${esc(wider.join(','))}"><label class="field" for="organize-keep">남길 카드</label><select class="input" id="organize-keep">${list.map(c=>`<option value="${esc(c.id)}">${esc(c.name)} · ${esc(cardLabel(c))}</option>`).join('')}</select><p>기도제목 ${missing([],list).length}개가 한 장에 모여요. 똑같은 기도제목은 하나만 남아요.</p>${wider.length?`<p class="who-sees">합치면 이 카드의 기도제목을 ${names} 그룹 사람들이 모두 볼 수 있어요.</p>`:''}<p class="hint">나중에 ‘카드 나누기’로 다시 나눌 수 있어요.</p>${foot('합치기')}`);
+ }
  else if(kind==='split'){
   const options=groupPick(list);
   modal(`${head('카드 나누기')}<form id="organize-split"><p class="field">새 카드로 뺄 것을 골라 주세요</p><div class="group-pick split-pick">${parts(list[0]).map((x,n)=>`<label><input type="checkbox" value="${n}"><span>${esc(x.text)}</span></label>`).join('')}</div>${options?`<p class="field">새 카드를 넣을 그룹 <small>안 골라도 돼요</small></p><div class="group-pick" id="split-groups">${options}</div>`:''}<label class="field" for="split-name">새 카드 이름 (비워도 돼요)</label><input class="input" id="split-name" maxlength="80">${foot('나누기')}`);
@@ -346,7 +349,7 @@ async function saveOrganize(kind){
    done=add.length?`${list.length}장을 ‘${label(add)}’에 넣었어요.`:`${list.length}장을 ‘${label(drop)}’에서 뺐어요.`;
   }else if(kind==='organize-merge'){
    const keep=list.find(c=>c.id===$('#organize-keep').value);
-   await mergeCards(client,keep,list.filter(c=>c!==keep),myList()?.id);done=`‘${keep.name}’ 카드 한 장으로 합쳤어요.`;
+   await mergeCards(client,keep,list.filter(c=>c!==keep),myList()?.id,($('#organize-merge').dataset.shown||'').split(',').filter(Boolean));done=`‘${keep.name}’ 카드 한 장으로 합쳤어요.`;
   }else if(kind==='organize-split'){
    const card=list[0], all=parts(card), taken=[...document.querySelectorAll('.split-pick input:checked')].map(x=>all[Number(x.value)]);
    if(!taken.length||taken.length===all.length)throw new Error('새 카드로 뺄 것과 남길 것이 하나씩은 있어야 해요. 확인해 주세요.');
@@ -400,6 +403,8 @@ async function saveImport(){
  const target=$('#import-target').value||await ensureMyList();
  const {data,error}=await client.rpc('group_prayer_view',{target});if(error)throw error;
  const homes=await loadHomes([...new Set(data.filter(x=>x.is_manual).map(x=>x.member_id))]);
+ const {data:linked,error:linkError}=homes.size?await client.from('manual_member_groups').select('member_id').in('member_id',[...homes.keys()]):{data:[]};if(linkError)throw linkError;
+ const links=new Set(linked.map(x=>x.member_id));
  const existing=data.filter(x=>x.is_manual&&groups.some(g=>g.id===homes.get(x.member_id)&&g.leader_id===user.id));
  // Repeats are skipped, so retrying after a failure is safe. A name goes to its card; a card without a name stays separate.
  for(const person of people){
@@ -407,7 +412,9 @@ async function saveImport(){
   if(person.name===NO_NAME&&existing.some(x=>x.member_name===NO_NAME&&has(x.member_id)))continue;
   const rows=person.name===NO_NAME?[]:existing.filter(x=>x.member_name===person.name), lines=person.prayers.filter(x=>!rows.some(y=>y.content===x));
   if(!lines.length)continue;
-  const result=rows.length?await client.from('manual_prayers').insert(lines.map(content=>({group_id:homes.get(rows[0].member_id),member_id:rows[0].member_id,content}))):await client.rpc('add_manual_member',{target,member_name:person.name,prayer_lines:lines});
+  // A card that other groups also read is left alone; the new topics get their own card.
+  const joins=sameAudience(rows,target,homes,links);
+  const result=joins?await client.from('manual_prayers').insert(lines.map(content=>({group_id:target,member_id:joins,content}))):await client.rpc('add_manual_member',{target,member_name:person.name,prayer_lines:lines});
   if(result.error)throw result.error;
  }
  await load();prayerEditor=null;importItems=[];await openPrayer(ALL);
