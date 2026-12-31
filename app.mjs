@@ -53,7 +53,7 @@ function pickMusic(){
 function navigation(){
  document.body.classList.toggle('group-detail',page==='groups'&&!!selected);
  document.body.classList.toggle('groups-page',page==='groups');
- const roomPage=!!profile&&!loadError&&page==='home'&&prayerEditor===null;
+ const roomPage=(!!profile||(!user&&!!client))&&!loadError&&page==='home'&&prayerEditor===null;
  document.body.classList.toggle('room-page',roomPage);
  document.body.classList.toggle('home-brand',roomPage&&!roomEditing);
  document.body.classList.toggle('home-fixed',roomPage&&!roomEditing);
@@ -133,11 +133,31 @@ function fitVerse(){
  while(size>15&&box.getBoundingClientRect().bottom>treeTop(innerWidth,innerHeight))text.style.fontSize=--size+'px';
 }
 addEventListener('resize',fitVerse);document.fonts?.ready.then(fitVerse);
+// Visitors see the same first screen, with a sample tree; signing up is asked only when they start.
+const SAMPLE_DAYS=18;
+function showHome(app){
+ const days=user?prayerDays:SAMPLE_DAYS;
+ const level = lightCount === null ? 0 : lightCount >= 6 ? 5 : lightCount >= 4 ? 4 : Math.min(lightCount, 3);
+ const fruitCount=user?prayers.filter(p=>p.answered).length:1;
+ const tree=growth(days);
+ const [verse,verseRef]=verseOf();
+ app.innerHTML = `<div class="tree-home">
+  <figure class="day-verse"><blockquote>${esc(verse)}</blockquote><figcaption>${esc(verseRef)}</figcaption></figure>
+  <div class="tree-illustration"><canvas role="img" aria-label="${tree.name}, 다 자란 나무 ${tree.mature}그루, 응답 ${fruitCount}개"></canvas></div>
+  ${tree.mature>7 ? `<small>다 자란 나무 ${tree.mature}그루</small>` : ''}
+  <button class="tree-start" data-nav="groups">중보기도 시작</button>
+ </div>`;
+ unmountTree=mountTree(app.querySelector("canvas"),days,fruitCount,level,true);
+ fitVerse();
+}
+function askLogin(){
+ modal(`${head('가입하고 시작하기')}<p>기도제목을 저장하려면 가입이 필요해요. 이미 가입했다면 같은 버튼으로 로그인돼요.</p><div class="login-pick"><button class="btn" data-do="login" data-provider="google">Google로 계속하기</button><button class="btn secondary" data-do="login" data-provider="kakao">카카오로 계속하기</button></div>`);
+}
 function render(){
  unmountTree?.(); unmountTree=null;
  navigation(); const app=$('#app');
  if(!client){app.innerHTML='<p>로그인 모듈을 불러오지 못했어요. 새로고침해 주세요.</p>';return}
- if(!user){app.innerHTML=`<div class="auth-wrap"><div class="card"><h1>프레이포유</h1><p class="sub">함께 기도하는 작은 시작</p><button class="btn" data-do="login" data-provider="google">Google로 로그인 · 가입</button><button class="btn secondary" data-do="login" data-provider="kakao">카카오로 로그인 · 가입</button></div></div>`;return}
+ if(!user){showHome(app);return}
  if(loadError){app.innerHTML='<div class="card"><p>정보를 불러오지 못했어요.</p><button class="btn" data-do="retry">다시 시도</button></div>';return}
  if(!profile){app.innerHTML='<p>계정을 준비하고 있어요.</p>';return}
  if (prayerEditor !== null) {
@@ -147,18 +167,7 @@ function render(){
  }
  if (page === 'home') {
   if (!roomEditing) {
-   const level = lightCount === null ? 0 : lightCount >= 6 ? 5 : lightCount >= 4 ? 4 : Math.min(lightCount, 3);
-   const fruitCount=prayers.filter(p=>p.answered).length;
-   const tree=growth(prayerDays);
-   const [verse,verseRef]=verseOf();
-   app.innerHTML = `<div class="tree-home">
-    <figure class="day-verse"><blockquote>${esc(verse)}</blockquote><figcaption>${esc(verseRef)}</figcaption></figure>
-    <div class="tree-illustration"><canvas role="img" aria-label="${tree.name}, 다 자란 나무 ${tree.mature}그루, 응답 ${fruitCount}개"></canvas></div>
-    ${tree.mature>7 ? `<small>다 자란 나무 ${tree.mature}그루</small>` : ''}
-    <button class="tree-start" data-nav="groups">중보기도 시작</button>
-   </div>`;
-   unmountTree=mountTree(app.querySelector("canvas"),prayerDays,fruitCount,level,true);
-   fitVerse();
+   showHome(app);
    return;
   }
   app.innerHTML = `<div class="room-home">
@@ -458,7 +467,10 @@ async function sessionChanged(session){const nextUser=session?.user||null;
   if(sessionLoading===nextUser.id){user=nextUser;return}
   if(profile){user=nextUser;return refreshQuietly()}
  }
- if(user?.id!==nextUser?.id){close();page='home';mySection='';groupOpenedFromMy=false;showGroups=false;openTicket++;cards=[];importItems=[];roomEditing=false;prayerEditor=null;prayerDays=0;eden=null;seedHistory=null;lightCount=null}user=nextUser;profile=null;selected=null;loadError=false;notice('');if(user){const actor=user.id;sessionLoading=actor;try{await load()}catch{if(user?.id===actor){loadError=true;err()}}finally{if(sessionLoading===actor)sessionLoading=null}if(user?.id!==actor)return}render();if(user&&profile&&sessionStorage.getItem('pfy-invite'))simpleForm('join')}
+ if(user?.id!==nextUser?.id){close();page='home';mySection='';groupOpenedFromMy=false;showGroups=false;openTicket++;cards=[];importItems=[];roomEditing=false;prayerEditor=null;prayerDays=0;eden=null;seedHistory=null;lightCount=null}user=nextUser;profile=null;selected=null;loadError=false;notice('');if(user){const actor=user.id;sessionLoading=actor;try{await load()}catch{if(user?.id===actor){loadError=true;err()}}finally{if(sessionLoading===actor)sessionLoading=null}if(user?.id!==actor)return}render();if(!user){if(sessionStorage.getItem('pfy-invite'))askLogin();return}
+ if(!profile)return;
+ const start=sessionStorage.getItem('pfy-start');sessionStorage.removeItem('pfy-start');
+ if(sessionStorage.getItem('pfy-invite'))simpleForm('join');else if(start==='groups')await openPrayer();else if(start==='my'){page='my';render()}}
 async function refreshPrayerLight() {
  if (!user || page !== 'home' || roomEditing || prayerEditor !== null || document.hidden) return;
  const actor = user.id;
@@ -474,6 +486,7 @@ if(client)client.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>sessio
 document.addEventListener('click',async e=>{
  if(menuOpen&&!e.target.closest('.group-menu')&&!e.target.closest('[data-do=menu]')){menuOpen=false;document.querySelector('.group-menu')?.remove();document.querySelector('[data-do=menu]')?.setAttribute('aria-expanded','false')}
  const n=e.target.closest('[data-nav]');
+ if(n&&!user){if(client){sessionStorage.setItem('pfy-start',n.dataset.nav);askLogin()}return}
  if(n){
   const target=n.dataset.nav;
   if (target==='decorate' && roomEditing) return;

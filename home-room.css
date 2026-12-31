@@ -207,3 +207,5 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .import-head button:disabled{opacity:.28}
 .import-topic{font-size:16px;font-weight:400;border-top:1px solid #eef2eb;border-radius:0}
 .who-sees{padding:10px 14px;border-radius:12px;background:#f7e9df;color:#8d5b41;font-weight:600;line-height:1.5}
+.login-pick{display:grid;gap:10px;margin-top:18px}
+.login-pick .btn{min-height:50px;font-size:16px}
