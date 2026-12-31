@@ -77,15 +77,26 @@ export function sceneView(width,height,full){
   const vh=Math.max(430,310*height/width), vw=vh*width/height, ground=vh*.74;
   return {vw,vh,ox:vw/2-198,oy:ground-326,ground};
 }
-// Screen height at which a full-grown tree begins; the verse stays above it.
-export function treeTop(width,height){const {vh,ground}=sceneView(width,height,true);return (ground-240)*height/vh}
-export function mountTree(canvas,days,answers,light,full=false){
+// The verse keeps the size the user chose; the tree gives way, down to SMALLEST of its full size.
+const SMALLEST=.5, plantHeight=age=>25+7.3*age+8;
+export function treeScale(width,height,days,above){
+  const {vh,ground}=sceneView(width,height,true);
+  return Math.max(SMALLEST,Math.min(1,(ground-above*vh/height-10)/plantHeight(growth(days).age)));
+}
+// Lowest point the verse may reach before it would touch even the smallest tree.
+export function verseLimit(width,height,days){
+  const {vh,ground}=sceneView(width,height,true);
+  return (ground-10-SMALLEST*plantHeight(growth(days).age))*height/vh;
+}
+export function mountTree(canvas,days,answers,light,full=false,verse=null){
   const ctx=canvas.getContext('2d'), base=document.createElement('canvas');
   const bg=base.getContext('2d');
   let view, k=1, size='';
+  const above=()=>verse?Math.round(verse.getBoundingClientRect().bottom):0;
+  const shape=()=>(canvas.clientWidth||400)+'x'+canvas.clientHeight+'/'+above();
   function fit(){
     const w=canvas.clientWidth||400, h=full?canvas.clientHeight||w:w;
-    size=w+'x'+h;view=sceneView(w,h,full);
+    size=shape();view=sceneView(w,h,full);
     const width=full?w*Math.min(devicePixelRatio,2,Math.sqrt(2.6e6/(w*h))):Math.min(880,Math.max(500,w*devicePixelRatio));
     base.width=canvas.width=Math.ceil(width);base.height=canvas.height=Math.ceil(width*view.vh/view.vw);
     k=base.width/view.vw;
@@ -95,6 +106,7 @@ export function mountTree(canvas,days,answers,light,full=false){
   function build(){
     if(stopped)return;
     fit();const {vw,vh,ox,oy,ground}=view, spread=Math.max(1,vw/400);
+    const s=full?treeScale(canvas.clientWidth||400,canvas.clientHeight||400,days,above()):1;
     bg.setTransform(k,0,0,k,0,0);bg.fillStyle='#f9f4df';bg.fillRect(0,0,vw,vh);
     if(meadow.naturalWidth){
       const w=meadow.naturalWidth, h=meadow.naturalHeight, cut=ground/326*360;
@@ -109,8 +121,8 @@ export function mountTree(canvas,days,answers,light,full=false){
     for(let i=Math.min(state.mature-1,back.length)-1;i>=0;i--){
       const [x,y,s]=back[i];drawLeaves.push(paintPlant(bg,at(x),y,30,s,0,0));
     }
-    drawLeaves.push(paintPlant(bg,198,326,state.age,1,answers,light));
-    if(state.mature)drawLeaves.push(paintPlant(bg,at(290),338,state.nextAge,.62,0,0));
+    drawLeaves.push(paintPlant(bg,198,326,state.age,s,answers,light));
+    if(state.mature)drawLeaves.push(paintPlant(bg,at(290),338,state.nextAge,.62*s,0,0));
     paint(performance.now());
   }
   function paint(t){
@@ -125,6 +137,6 @@ export function mountTree(canvas,days,answers,light,full=false){
   }
   const reset=()=>{last=-100;paint(performance.now())};
   motion.addEventListener('change',reset);meadow.addEventListener('load',build);build();
-  const watch=full?new ResizeObserver(()=>{if(size!==(canvas.clientWidth||400)+'x'+canvas.clientHeight){last=-100;build()}}):null;watch?.observe(canvas);
+  const watch=full?new ResizeObserver(()=>{if(size!==shape()){last=-100;build()}}):null;watch?.observe(canvas);if(verse)watch?.observe(verse);
   return ()=>{stopped=true;watch?.disconnect();cancelAnimationFrame(frame);motion.removeEventListener('change',reset);meadow.removeEventListener('load',build)};
 }

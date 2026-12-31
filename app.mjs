@@ -1,5 +1,5 @@
 import { verseOf } from './verses.mjs?v=2';
-import {growth, mountTree, treeTop} from './prayer-tree.mjs?v=full-2';
+import {growth, mountTree, verseLimit} from './prayer-tree.mjs?v=full-3';
 let unmountTree;
 import { roomMarkup, mountRoom } from './home-room.mjs';
 import { byId } from './eden-catalog.mjs';
@@ -128,12 +128,12 @@ function renderMy() {
  <div class="my-menu card">${menus.slice(1).map(([key, label]) => `<button ${key === 'decorate' ? 'data-nav="decorate"' : key === 'calendar' || key === 'pick-invite' || key === 'join' || key === 'text-size' ? `data-do="${key}"` : `data-do="my-section" data-section="${key}"`}>${label}<span aria-hidden="true">›</span></button>`).join('')}</div>
  <button class="link my-logout" data-do="logout">로그아웃</button>`;
 }
-// A long verse in large letters shrinks just enough not to run into the tree.
+// The tree makes room for the verse; the letters shrink only if even the smallest tree would be touched.
 function fitVerse(){
  const box=$('.day-verse'), text=box?.querySelector('blockquote');if(!text)return;
  text.style.fontSize='';
  let size=parseFloat(getComputedStyle(text).fontSize);
- while(size>15&&box.getBoundingClientRect().bottom>treeTop(innerWidth,innerHeight))text.style.fontSize=--size+'px';
+ while(size>15&&box.getBoundingClientRect().bottom>verseLimit(innerWidth,innerHeight,user?prayerDays:SAMPLE_DAYS))text.style.fontSize=--size+'px';
 }
 addEventListener('resize',fitVerse);document.fonts?.ready.then(fitVerse);
 // Visitors see the same first screen, with a sample tree; signing up is asked only when they start.
@@ -150,8 +150,8 @@ function showHome(app){
   ${tree.mature>7 ? `<small>다 자란 나무 ${tree.mature}그루</small>` : ''}
   <button class="tree-start" data-nav="groups">중보기도 시작</button>
  </div>`;
- unmountTree=mountTree(app.querySelector("canvas"),days,fruitCount,level,true);
  fitVerse();
+ unmountTree=mountTree(app.querySelector("canvas"),days,fruitCount,level,true,app.querySelector(".day-verse"));
 }
 function askLogin(){
  modal(`${head('가입하고 시작하기')}<p>기도제목을 저장하려면 가입이 필요해요. 이미 가입했다면 같은 버튼으로 로그인돼요.</p><div class="login-pick"><button class="btn" data-do="login" data-provider="google">Google로 계속하기</button><button class="btn secondary" data-do="login" data-provider="kakao">카카오로 계속하기</button></div>`);

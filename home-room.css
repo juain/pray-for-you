@@ -151,7 +151,7 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .music-title button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .music-bar{gap:10px}
 /* 오늘의 말씀: 수채화 하늘에 쓴 글씨처럼 */
-.day-verse{position:relative;z-index:1;margin:clamp(14px,5dvh,46px) auto auto;max-width:330px;color:#7b7355;font-family:'Gowun Batang',serif;text-align:center;word-break:keep-all;text-wrap:balance}
+.day-verse{position:relative;z-index:1;margin:clamp(14px,5dvh,46px) auto auto;max-width:min(100%,calc(330px*var(--text-size,1)));color:#7b7355;font-family:'Gowun Batang',serif;text-align:center;word-break:keep-all;text-wrap:balance}
 .day-verse blockquote{margin:0;font-size:calc(21px*var(--text-size,1));line-height:1.7}
 .day-verse figcaption{margin-top:8px;font-size:calc(15px*var(--text-size,1));opacity:.85}
 @media(max-height:620px){.day-verse blockquote{font-size:calc(15.5px*var(--text-size,1));line-height:1.55}.day-verse{margin-top:6px}.day-verse figcaption{margin-top:3px;font-size:13px}}
