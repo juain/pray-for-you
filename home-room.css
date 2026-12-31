@@ -112,7 +112,8 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 /* 홈: 나무 그림이 화면을 가득 채우고 그 위에 이름, MY, 시작 버튼만 있는 고정 화면 */
 .shell{display:block;max-width:none}
 .home-fixed{height:100dvh;overflow:hidden}
-.home-fixed .main{height:100dvh;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 22px calc(32px + env(safe-area-inset-bottom))}
+/* 주소창이 접혔다 펴지며 스크롤이 남아도 위가 잘리지 않게 화면에 직접 붙인다 */
+.home-fixed .main{position:fixed;inset:0;display:flex;flex-direction:column;padding:calc(12px + env(safe-area-inset-top)) 22px calc(32px + env(safe-area-inset-bottom))}
 .home-fixed .topbar{flex:none;margin-bottom:0;position:relative;z-index:1}
 .home-fixed .content{flex:1;min-height:0;width:100%;max-width:none;display:flex;flex-direction:column}
 .home-fixed .content>.app-notice{position:relative;z-index:1}

@@ -56,7 +56,10 @@ function navigation(){
  const roomPage=(!!profile||(!user&&!!client))&&!loadError&&page==='home'&&prayerEditor===null;
  document.body.classList.toggle('room-page',roomPage);
  document.body.classList.toggle('home-brand',roomPage&&!roomEditing);
- document.body.classList.toggle('home-fixed',roomPage&&!roomEditing);
+ const fixed=roomPage&&!roomEditing;
+ // The home screen cannot be scrolled, so an offset left by a longer page would stay.
+ if(fixed&&!document.body.classList.contains('home-fixed'))scrollTo(0,0);
+ document.body.classList.toggle('home-fixed',fixed);
 }
 function labelPrayer(p){return p.scope==='common'?'전체 공개':p.scope==='private'?'비공개':groups.filter(g=>shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)).map(g=>g.name).join(', ')||'그룹 공개'}
 // One card in several groups is prayed for once a day, wherever it is first shown.
