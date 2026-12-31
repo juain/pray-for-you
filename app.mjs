@@ -84,7 +84,7 @@ function renderMy() {
  const menus = [
   ['account', '내 계정'], ['prayers', '나의 기도제목'], ['seeds','씨앗 내역'],
   ['calendar', '기도 달력'], ['groups', '내 그룹'],
-  ['pick-invite', '친구 초대'], ['join', '초대 링크·코드 등록'], ['text-size', '글씨 크기'], ['decorate', '에덴동산 꾸미기'], ['help', '도움말'], ['policies', '이용 안내']
+  ['pick-invite', '친구 초대'], ['join', '초대 링크·코드 등록'], ['text-size', '글씨 크기'], ['help', '도움말'], ['policies', '이용 안내']
  ];
  const title = menus.find(([key]) => key === mySection)?.[1] || '마이';
  const heading = mySection
@@ -125,7 +125,7 @@ function renderMy() {
   return `${heading}<section class="card my-help"><p>운영자 주안 · 문의 <a href="mailto:lyel@naver.com">lyel@naver.com</a> · 0507-1478-0946</p><p class="hint">아래 문서는 검토 중인 초안입니다.</p><p><a href="./policy-draft.html">개인정보 처리방침 및 이용약관 초안 보기</a></p></section>`;
  }
  return `${heading}<button class="card my-profile" data-do="my-section" data-section="account" aria-label="내 계정"><span class="avatar" aria-hidden="true">${esc(profile.display_name.slice(0,1))}</span><span><strong>${esc(profile.display_name)}</strong><small>로그인 방식 · ${providerLabel}</small></span><span aria-hidden="true">›</span></button>
- <div class="my-menu card">${menus.slice(1).map(([key, label]) => `<button ${key === 'decorate' ? 'data-nav="decorate"' : key === 'calendar' || key === 'pick-invite' || key === 'join' || key === 'text-size' ? `data-do="${key}"` : `data-do="my-section" data-section="${key}"`}>${label}<span aria-hidden="true">›</span></button>`).join('')}</div>
+ <div class="my-menu card">${menus.slice(1).map(([key, label]) => `<button ${key === 'calendar' || key === 'pick-invite' || key === 'join' || key === 'text-size' ? `data-do="${key}"` : `data-do="my-section" data-section="${key}"`}>${label}<span aria-hidden="true">›</span></button>`).join('')}</div>
  <button class="link my-logout" data-do="logout">로그아웃</button>`;
 }
 // The tree makes room for the verse; the letters shrink only if even the smallest tree would be touched.
