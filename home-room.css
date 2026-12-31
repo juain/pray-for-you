@@ -101,7 +101,7 @@ body:not(.home-brand) .side-label{margin-top:0}
 .size-pick{display:flex;gap:8px;margin-bottom:14px}
 .size-pick button{flex:1;min-height:48px;border:1px solid #d3ddd3;border-radius:12px;background:#fff;color:#436553;font-weight:600}
 .size-pick button[aria-pressed=true]{background:#547968;border-color:#547968;color:#fff}
-body:not(.room-page) #app>:not(.detail-header):not(.pray-dock),#modal .modal{zoom:var(--text-size,1)}
+body:not(.room-page) #app>:not(.detail-header):not(.pray-dock):not(.pray-top),.pray-top>:not(.detail-header),#modal .modal{zoom:var(--text-size,1)}
 /* iPhone zooms the page when a focused field is smaller than 16px */
 input:not([type=checkbox]):not([type=range]),textarea,select{font-size:16px!important}
 html{-webkit-text-size-adjust:100%;touch-action:manipulation}
@@ -333,3 +333,8 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 #rows>:first-child [data-step="-1"],#rows>:last-child [data-step="1"]{opacity:.3;pointer-events:none}
 #manualPrayerForm .row-moves,#rows>:only-child .row-moves{display:none}
 .batch-section{width:calc(100% - 26px);margin:0 0 6px 26px;padding:4px 2px;border:0;border-bottom:1px dashed #c3d6c2;border-radius:0;background:none;color:#547968;font:inherit;font-size:14px;font-weight:700}
+/* 기도 화면: 이름과 날짜 줄까지는 고정하고 기도제목만 움직인다 */
+.pray-top{position:sticky;top:0;z-index:2;margin-top:-10px;padding-top:10px;background:var(--paper)}
+.group-detail .pray-card.card-top{margin:0;padding-bottom:0;border-bottom:0;border-radius:17px 17px 0 0}
+.group-detail .pray-card.card-body{display:flow-root;margin-top:-1px;padding-top:1px;border-top:0;border-radius:0 0 17px 17px}
+@media(max-height:480px){.pray-top{position:static}}
