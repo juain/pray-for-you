@@ -5,7 +5,7 @@ import { roomMarkup, mountRoom } from './home-room.mjs';
 import { byId } from './eden-catalog.mjs';
 import { savePrayer } from './prayer-api.mjs';
 import { createGroup, joinGroup, inviteGroup, renameGroup } from './groups.mjs?v=rename-1';
-import { makeCards, linkCards, sortGroups, fullOrder, cardRank } from './cards.mjs?v=6';
+import { makeCards, linkCards, sortGroups, fullOrder, cardRank } from './cards.mjs?v=7';
 import { parseList, groupCards, splitSection, NO_NAME, isName, nameLine, isMine } from './prayer-import.mjs?v=8';
 import { music, startMusic, stopMusic, setLink, parseLink, isYouTube } from './prayer-music.mjs?v=no-volume-1';
 import {profileOf} from './profile.mjs?v=3';
@@ -45,8 +45,9 @@ const modal = body => { $('#modal').innerHTML=`<div class="modal-back"><div clas
 const close = () => { $('#modal').innerHTML=''; };
 const head = title => `<div class="modal-head"><h2>${esc(title)}</h2><button type="button" class="close" data-do="close" aria-label="닫기">×</button></div>`;
 const err = () => notice('처리하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
-const musicLabel=()=>isYouTube()?`${music.playing?'❚❚':'▶'} ${music.title||'유튜브 음악'}`:music.playing?'❚❚ 음악 끄기':'▶ 기도 음악';
-music.onchange=()=>{const b=document.querySelector('[data-do=music]');if(b){b.textContent=musicLabel();b.setAttribute('aria-pressed',music.playing)}};
+const musicLabel=()=>`<svg class="music-sign" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${music.playing?'<rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/>':'<path d="M7 4.6c0-1 1.1-1.6 2-1.1l11 7.4c.8.5.8 1.7 0 2.2L9 20.5c-.9.5-2-.1-2-1.1z"/>'}</svg><span class="music-name">${esc(isYouTube()?music.title||'유튜브 음악':'기도 음악')}</span>`;
+const musicHint=()=>music.playing?'음악 일시정지':'음악 재생';
+music.onchange=()=>{const b=document.querySelector('[data-do=music]');if(b){b.innerHTML=musicLabel();b.setAttribute('aria-pressed',music.playing);b.setAttribute('aria-label',musicHint())}};
 music.onerror=notice;
 const TEXT_SIZES=[['1','보통'],['1.15','크게'],['1.3','아주 크게']];
 let textSize='1';
@@ -104,12 +105,14 @@ function writtenView(card){
  return (extra.length?`<section class="written"><h3>내가 적은 기도제목</h3>${prayerList(extra)}</section>`:'')+lookalikes(card).map(c=>`<button class="same-hint" data-do="link-ask" data-a="${esc(c.id)}" data-b="${esc(card.id)}">내가 적은 ‘${esc(c.name)}’ 카드와 같은 사람인가요? ›</button>`).join('');
 }
 const scopeIcon=path=>`<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-const SCOPE_ICONS={common:scopeIcon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),groups:scopeIcon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.200 .8 3.500 2.700 3.500 5.600"/>'),private:scopeIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')};
+const SCOPE_ICONS={common:scopeIcon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),groups:scopeIcon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.200 .8 3.5 2.700 3.5 5.600"/>'),private:scopeIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')};
 const scopePill=p=>`<span class="scope-pill ${p.scope}">${SCOPE_ICONS[p.scope]||''}${esc(labelPrayer(p))}</span>`;
 // When every topic of mine has the same visibility it is said once beside the title, not on each line.
 const oneScope=()=>prayers.length>0&&new Set(prayers.map(labelPrayer)).size===1;
+// Topics under the same heading stand together, on the card and on the edit screen alike.
+function bySection(items){const parts=new Map();for(const p of items){const {section}=splitSection(p.content);parts.set(section,[...(parts.get(section)||[]),p])}return parts}
 function prayerList(items, manageAnswers=false){
- const parts=new Map();for(const p of items){const {section}=splitSection(p.content);parts.set(section,[...(parts.get(section)||[]),p])}
+ const parts=bySection(items);
  return `<ol class="prayer-lines">${[...parts].map(([section,list])=>(section?`<li class="prayer-section">${esc(section)}</li>`:'')+list.map(p=>`<li><div class="prayer-line"><span>${p.urgent?'<span class="urgent-icon">⚑ 긴급</span>':''}${esc(splitSection(p.content).text)}</span>${manageAnswers ? `<button class="answer-toggle" aria-pressed="${!!p.answered}" data-do="answer" data-id="${esc(p.id)}">${p.answered ? '✓ 응답됨' : '응답 표시'}</button>` : ''}${p.owner_id===user.id&&!oneScope()?`<span class="line-controls">${scopePill(p)}</span>`:''}</div></li>`).join('')).join('')}</ol>`;
 }
 function renderMy() {
@@ -245,16 +248,16 @@ function render(){
   app.innerHTML=`<div class="detail-header pray-header">${backButton('data-do="list-back"')}<h1>기도 그룹</h1><button class="header-link end" data-do="new-group">+ 만들기</button></div><div class="live-group-list">${groups.map(g=>`<div class="group-row"><button class="group-box" data-do="open-group" data-id="${esc(g.id)}"><div class="group-copy"><strong>${esc(g.name)}<i class="go" aria-hidden="true"></i></strong><small>${g.id===myList()?.id?'나만 보는 리스트':g.leader_id===user.id?'그룹장':'그룹원'}</small></div></button><button class="group-more" data-do="group-more" data-id="${esc(g.id)}" aria-label="${esc(g.name)} 더보기">더보기</button></div>`).join('')||'<p class="hint">아직 그룹이 없어요. 초대받은 링크나 코드는 마이에서 등록할 수 있어요.</p>'}</div>`;return}
  if(page==='groups'&&selected){
  const all=selected===ALL, g=all?null:groups.find(x=>x.id===selected); if(!all&&!g){selected=null;showGroups=true;return render()}
- const card=cards[cardIndex], today=todayCount(), leader=!all&&g.leader_id===user.id, mine=card?.id===user.id;
- app.innerHTML=`<div class="detail-header pray-header">${backButton('data-do="back"')}<h1>${all?'중보기도':esc(g.name)}</h1><div class="header-actions">${all?'<button class="link" data-do="show-groups">그룹 보기</button>':''}<button class="header-icon" data-do="menu" aria-label="메뉴" aria-expanded="${menuOpen}">☰</button></div>${menuOpen?`<div class="group-menu"><button data-do="import">기도 리스트 붙여넣기</button><button data-do="organize">기도 카드 정리</button></div>`:''}</div>
- <div class="card-progress"><button class="today-mini" data-do="calendar" aria-label="오늘의 기도 ${today.done} / ${today.total}명, 기도 달력 보기">오늘의 기도 <b>${today.done} / ${today.total}명</b> ›</button><span>${card?`${cardIndex+1} / ${cards.length}`:''}</span></div>
+ const card=cards[cardIndex], leader=!all&&g.leader_id===user.id, mine=card?.id===user.id;
+ app.innerHTML=`<div class="detail-header pray-header">${backButton('data-do="back"')}<h1>${all?'중보기도':esc(g.name)}</h1><div class="header-actions"><button class="link" data-do="calendar">기도 달력</button><button class="header-icon" data-do="menu" aria-label="메뉴" aria-expanded="${menuOpen}">☰</button></div>${menuOpen?`<div class="group-menu"><button data-do="import">기도 리스트 붙여넣기</button>${all?'<button data-do="show-groups">기도 그룹 보기</button>':''}<button data-do="organize">기도 카드 정리</button></div>`:''}</div>
+ <div class="card-progress"><span class="today-mini">오늘의 기도</span>${card?`<b class="today-mini">${cardIndex+1} / ${cards.length}명</b>`:''}</div>
  ${card?`<article class="person-card pray-card ${cardDone(card)?'prayed':''}" id="personCard"><div class="person-card-head"><div><strong ${!mine&&!card.manual?'class="joined" title="연결된 친구"':''}>${mine?'나의 기도제목':esc(card.name)}${!mine&&!card.manual?LINKED:''}</strong><div class="card-sub">${all&&!mine&&card.groupIds.some(id=>id!==myList()?.id)?`<span class="card-group">${esc(cardLabel(card))}</span>`:''}<small class="card-month">${Number(card.month.slice(4))}월 기도제목</small>${mine&&oneScope()?scopePill(prayers[0]):''}</div></div>${cardDone(card)?'<span class="done-mark" role="img" aria-label="오늘 기도함" title="오늘 기도함"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span>':''}${mine?'<button class="my-settings" data-do="edit-prayers" aria-label="나의 기도제목 수정">수정</button>':canEditCard(card)?'<button class="my-settings" data-do="edit-manual" aria-label="이 카드 수정">수정</button>':!card.manual?'<button class="my-settings" data-do="rename-member" aria-label="이 친구 이름 바꾸기">수정</button>':''}</div>${prayerList(card.prayers)}${mine?'':writtenView(card)}</article>`:`<section class="card pray-empty"><h2>${all?'기도 리스트를 넣어 보세요':'아직 기도제목이 없어요'}</h2>${all||leader?'<p class="sub">가지고 있는 리스트를 붙여넣으면 사람별 카드로 나눠 드려요.</p><button class="btn" data-do="import">기도 리스트 붙여넣기</button>':''}</section>`}
- <div class="pray-dock">${card?`<div class="card-controls"><button class="btn secondary" data-do="previous" ${cardIndex===0?'disabled':''}>이전</button><button class="btn" data-do="next">${cardIndex===cards.length-1?'기도 마치기':'다음 기도'} →</button></div>`:''}<div class="music-bar ${isYouTube()?'music-title':''}"><button data-do="music" aria-pressed="${music.playing}">${esc(musicLabel())}</button><button data-do="music-pick">음악 바꾸기</button></div></div>`;return}
+ <div class="pray-dock">${card?`<div class="card-controls"><button class="btn secondary" data-do="previous" ${cardIndex===0?'disabled':''}>이전</button><button class="btn" data-do="next">${cardIndex===cards.length-1?'기도 마치기':'다음 기도'} →</button></div>`:''}<div class="music-bar ${isYouTube()?'music-title':''}"><button data-do="music" aria-pressed="${music.playing}" aria-label="${musicHint()}">${musicLabel()}</button><button data-do="music-pick">음악 바꾸기</button></div></div>`;return}
  if(page==='my') app.innerHTML=renderMy();
 }
 async function load(){
  const actor=user.id;
- const [linked,nicks,order,pr,gs,ps,sh,hist] = await Promise.all([client.from('member_links').select('manual_id,member_id').eq('owner_id',user.id),client.from('member_nicknames').select('member_id,name').eq('owner_id',user.id),client.from('prayer_group_order').select('group_ids').eq('user_id',user.id).maybeSingle(),client.from('profiles').select('display_name').eq('id',user.id).maybeSingle(),client.from('groups').select('id,name,leader_id').order('name'),client.from('prayers').select('id,owner_id,content,scope,urgent,updated_at,answered,archived_at').eq('owner_id',user.id).order('urgent',{ascending:false}).order('updated_at',{ascending:false}),client.from('prayer_shares').select('prayer_id,group_id'),client.from('prayer_monthly_history').select('prayer_id,month,content,urgent,scope').eq('owner_id',user.id).order('month',{ascending:false})]);
+ const [linked,nicks,order,pr,gs,ps,sh,hist] = await Promise.all([client.from('member_links').select('manual_id,member_id').eq('owner_id',user.id),client.from('member_nicknames').select('member_id,name').eq('owner_id',user.id),client.from('prayer_group_order').select('group_ids').eq('user_id',user.id).maybeSingle(),client.from('profiles').select('display_name').eq('id',user.id).maybeSingle(),client.from('groups').select('id,name,leader_id').order('name'),client.from('prayers').select('id,owner_id,content,scope,urgent,updated_at,answered,archived_at,position').eq('owner_id',user.id).order('position',{ascending:true,nullsFirst:false}).order('urgent',{ascending:false}).order('updated_at',{ascending:false}),client.from('prayer_shares').select('prayer_id,group_id'),client.from('prayer_monthly_history').select('prayer_id,month,content,urgent,scope').eq('owner_id',user.id).order('month',{ascending:false})]);
  if(pr.error||gs.error||ps.error||sh.error||hist.error) throw new Error('load failed');
  if(user?.id!==actor)return;
  profile=profileOf(pr.data);nicknames=new Map((nicks.data||[]).map(x=>[x.member_id,x.name]));links=new Map((linked.data||[]).map(x=>[x.manual_id,x.member_id]));groups=gs.data;savedOrder=order.data?.group_ids||[];groups=sortGroups(groups,savedOrder,myList()?.id);prayers=ps.data.filter(p=>!p.archived_at);archived=ps.data.filter(p=>p.archived_at);shares=sh.data;historyRows=hist.data;await loadProgress();
@@ -350,14 +353,17 @@ async function ensureMyList(){
 // What was last saved for a row; unchanged rows are skipped so their month and completions stay intact.
 const rowState=r=>JSON.stringify([r.text.replace(/\r\n?/g,'\n').trim(),r.scope,!!r.urgent,r.scope==='groups'?[...r.groups].sort():[]]);
 const savedState=p=>rowState({text:p.content,scope:p.scope,urgent:p.urgent,groups:groups.filter(g=>shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)).map(g=>g.id)});
-function row(p=null){return `<div class="batch-row" data-id="${esc(p?.id||'')}" data-saved="${p?esc(savedState(p)):''}"><div class="batch-main"><textarea class="batch-text" maxlength="4000" aria-label="기도제목" placeholder="기도제목을 입력하세요">${esc(p?.content||'')}</textarea></div><div class="batch-foot"><select class="batch-scope" aria-label="공유 범위"><option value="common" ${p?.scope==='common'?'selected':''}>전체 공개</option><option value="groups" ${p?.scope==='groups'?'selected':''}>그룹 공개</option><option value="private" ${p?.scope==='private'?'selected':''}>비공개</option></select><label class="urgent-choice"><input class="batch-urgent" type="checkbox" ${p?.urgent?'checked':''}> 긴급</label><button type="button" class="row-remove" data-do="remove-row">삭제</button></div><div class="batch-groups" ${p?.scope==='groups'?'':'hidden'}>${groups.map(g=>`<label><input type="checkbox" value="${esc(g.id)}" ${p&&shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)?'checked':''}> ${esc(g.name)}</label>`).join('')}</div></div>`}
+// A heading is typed apart from the topic and stored in front of it as '[heading] '.
+const rowText=x=>{const text=x.querySelector('.batch-text').value.trim(), section=x.querySelector('.batch-section')?.value.replace(/[\[\]\n]/g,'').trim();return section&&text?`[${section}] ${text}`:text};
+async function savePrayerOrder(ids){if(ids.length){const {error}=await client.rpc('order_my_prayers',{ids});if(error)throw error}}
+function row(p=null){return `<div class="batch-row" data-id="${esc(p?.id||'')}" data-saved="${p?esc(savedState(p)):''}">${splitSection(p?.content||'').section?`<input class="batch-section" maxlength="20" aria-label="소제목" placeholder="소제목 없음" value="${esc(splitSection(p.content).section)}">`:''}<div class="batch-main"><textarea class="batch-text" maxlength="4000" aria-label="기도제목" placeholder="기도제목을 입력하세요">${esc(splitSection(p?.content||'').text)}</textarea></div><div class="batch-foot"><select class="batch-scope" aria-label="공유 범위"><option value="common" ${p?.scope==='common'?'selected':''}>전체 공개</option><option value="groups" ${p?.scope==='groups'?'selected':''}>그룹 공개</option><option value="private" ${p?.scope==='private'?'selected':''}>비공개</option></select><label class="urgent-choice"><input class="batch-urgent" type="checkbox" ${p?.urgent?'checked':''}> 긴급</label><button type="button" class="row-remove" data-do="remove-row">삭제</button><span class="row-moves"><button type="button" data-do="row-move" data-step="-1" aria-label="위로">▲</button><button type="button" data-do="row-move" data-step="1" aria-label="아래로">▼</button></span></div><div class="batch-groups" ${p?.scope==='groups'?'':'hidden'}>${groups.map(g=>`<label><input type="checkbox" value="${esc(g.id)}" ${p&&shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)?'checked':''}> ${esc(g.name)}</label>`).join('')}</div></div>`}
 function addRowAfter(old){old.insertAdjacentHTML('afterend',row());let next=old.nextElementSibling;next.querySelector('.batch-scope').value=old.querySelector('.batch-scope').value;next.querySelector('.batch-groups').hidden=next.querySelector('.batch-scope').value!=='groups';const selected=new Set([...old.querySelectorAll('.batch-groups input:checked')].map(x=>x.value));for(const box of next.querySelectorAll('.batch-groups input'))box.checked=selected.has(box.value);return next}
 function editPrayers(all) {
  unsaved=false;menuOpen=false;
  prayerEditor = `<section class="prayer-edit-screen">
   ${editBar(all ? '나의 기도제목 수정' : '기도제목 쓰기')}
   <form id="prayer-form" data-editor class="card live-prayers">
-   <div id="rows">${all && prayers.length ? prayers.map(row).join('') : row()}</div>
+   <div id="rows">${all && prayers.length ? [...bySection(prayers).values()].flat().map(p=>row(p)).join('') : row()}</div>
    <button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button>
    <p class="hint">전체 공개는 내가 속한 모든 그룹, 그룹 공개는 고른 그룹, 비공개는 나만 볼 수 있어요.</p>
    <p id="form-error" class="app-notice" role="alert"></p>
@@ -588,7 +594,8 @@ async function saveImport(){
  if(my.length){
   const {data:have,error}=await client.from('prayers').select('content').eq('owner_id',user.id).is('archived_at',null);if(error)throw error;
   const seen=new Set(have.map(p=>p.content.trim()));
-  for(const text of my.flatMap(c=>c.prayers))if(!seen.has(text.trim())){await savePrayer(client,{text,...mineScope()});seen.add(text.trim())}
+  const added=[];for(const text of my.flatMap(c=>c.prayers))if(!seen.has(text.trim())){added.push(await savePrayer(client,{text,...mineScope()}));seen.add(text.trim())}
+  if(added.length)await savePrayerOrder([...prayers.map(p=>p.id),...added]);
   const renamed=my.find(c=>c.rows.some(x=>x.item.rename));if(renamed)await saveMyName(renamed.name);
  }
  const target=$('#import-target').value||await ensureMyList();
@@ -612,7 +619,7 @@ async function saveImport(){
 }
 async function saveManual(f){
  const name=$('#member-name').value.trim()||NO_NAME, group=f.dataset.group, member=f.dataset.member;
- const rows=[...f.querySelectorAll('.batch-row')].map(el=>({el,id:el.dataset.id||null,text:el.querySelector('.batch-text').value.trim(),scope:'common',urgent:el.querySelector('.batch-urgent').checked,groups:[]}));
+ const rows=[...f.querySelectorAll('.batch-row')].map(el=>({el,id:el.dataset.id||null,text:rowText(el),scope:'common',urgent:el.querySelector('.batch-urgent').checked,groups:[]}));
  if(!rows.some(r=>r.text)||rows.some(r=>r.id&&!r.text))throw new Error('기도제목을 입력해 주세요.');
  const check=({data,error})=>{if(error||!data?.length)throw error||new Error('not saved');return data[0]};
  if(name!==f.dataset.name){check(await client.from('manual_members').update({name}).eq('id',member).select('id'));f.dataset.name=name}
@@ -729,7 +736,7 @@ document.addEventListener('click',async e=>{
  }
  else if(act==='seed-history'){seedHistory=null;render();await loadSeedHistory()}
  else if(act==='pick-invite')pickInviteGroup();
- else if(act==='rewrite'){if([...document.querySelectorAll('.batch-row')].some(x=>{const text=x.querySelector('.batch-text').value.trim();return x.dataset.id?rowState({text,scope:x.querySelector('.batch-scope').value,urgent:x.querySelector('.batch-urgent').checked,groups:[...x.querySelectorAll('.batch-groups input:checked')].map(y=>y.value)})!==x.dataset.saved:text}))$('#form-error').textContent='고친 내용을 먼저 저장해 주세요.';else rewritePrayers()}
+ else if(act==='rewrite'){if([...document.querySelectorAll('.batch-row')].some(x=>{const text=rowText(x);return x.dataset.id?rowState({text,scope:x.querySelector('.batch-scope').value,urgent:x.querySelector('.batch-urgent').checked,groups:[...x.querySelectorAll('.batch-groups input:checked')].map(y=>y.value)})!==x.dataset.saved:text}))$('#form-error').textContent='고친 내용을 먼저 저장해 주세요.';else rewritePrayers()}
  else if(act==='add-row')addRowAfter($('#rows').lastElementChild).querySelector('.batch-text').focus();
  else if(act==='group-more'){const g=groups.find(x=>x.id===b.dataset.id);if(g)groupMenu(g)}
  else if(act==='group-people'){const g=groups.find(x=>x.id===b.dataset.id);if(g){b.disabled=true;await showPeople(g)}}
@@ -751,6 +758,11 @@ document.addEventListener('click',async e=>{
  else if(act==='text-size'){if(menuOpen){menuOpen=false;render()}pickTextSize()}
  else if(act==='text-size-set'){setTextSize(b.dataset.size);pickTextSize()}
  else if(act==='edit-manual'){const card=cards[cardIndex];if(card&&canEditCard(card))editManual(card)}
+ else if(act==='row-move'){
+  // The page moves along, so the same button stays under the finger.
+  const el=b.closest('.batch-row'), up=b.dataset.step==='-1', near=up?el.previousElementSibling:el.nextElementSibling;
+  if(near){unsaved=true;const was=b.getBoundingClientRect().top;up?near.before(el):near.after(el);scrollBy(0,b.getBoundingClientRect().top-was);b.focus({preventScroll:true})}
+ }
  else if(act==='remove-row'){unsaved=true;const old=b.closest('.batch-row'),f=b.closest('form');if(old.dataset.id)f.dataset.removed=JSON.stringify([...JSON.parse(f.dataset.removed),old.dataset.id]);if($('#rows').children.length===1)addRowAfter(old);old.remove()}
  else if(act==='remove-person')modal(`${head('카드 삭제')}<p><strong>${esc($('#manualPrayerForm').dataset.name)}</strong> 카드와 그 안의 기도제목을 모두 삭제할까요? 되돌릴 수 없어요.</p><div class="form-actions"><button class="btn secondary" data-do="close">취소</button><button class="btn" data-do="remove-person-yes">삭제</button></div>`);
  else if(act==='remove-person-yes'){b.disabled=true;const {data,error}=await client.from('manual_members').delete().eq('id',$('#manualPrayerForm').dataset.member).select('id');if(error||!data?.length)throw error||new Error('not deleted');close();await loadProgress();const at=cardIndex;await loadCards();cardIndex=Math.min(at,Math.max(0,cards.length-1));closeEditor('카드를 삭제했어요.')}
@@ -850,10 +862,11 @@ document.addEventListener('submit',async e=>{
  else if(/^organize-(group|merge|split|mine)$/.test(f.id))await saveOrganize(f.id);
  else if(f.id==='manualPrayerForm')await saveManual(f);
  else if(f.id==='prayer-form'){
-  const rows=[...f.querySelectorAll('.batch-row')].map(x=>({el:x,id:x.dataset.id||null,text:x.querySelector('.batch-text').value.trim(),scope:x.querySelector('.batch-scope').value,urgent:x.querySelector('.batch-urgent').checked,groups:[...x.querySelectorAll('.batch-groups input:checked')].map(y=>y.value)}));
+  const rows=[...f.querySelectorAll('.batch-row')].map(x=>({el:x,id:x.dataset.id||null,text:rowText(x),scope:x.querySelector('.batch-scope').value,urgent:x.querySelector('.batch-urgent').checked,groups:[...x.querySelectorAll('.batch-groups input:checked')].map(y=>y.value)}));
   if(!rows.some(r=>r.text))throw new Error('기도제목을 입력해 주세요.');
   if(rows.some(r=>r.id&&!r.text)||rows.some(r=>r.text&&r.scope==='groups'&&!r.groups.length))throw new Error('기도제목과 공유할 그룹을 확인해 주세요.');
   for(const r of rows){if(!r.text)continue;const state=rowState(r);if(r.id&&r.el.dataset.saved===state)continue;r.el.dataset.id=await savePrayer(client,{...r,groups:r.scope==='groups'?r.groups:[]});r.el.dataset.saved=state}
+  await savePrayerOrder(rows.filter(r=>r.text).map(r=>r.el.dataset.id));
   const replace=f.dataset.mode==='replace';if(replace&&prayers.length)await putAway(prayers.map(p=>p.id));
   await load();if(selected)await loadCards(selected,cards[cardIndex]?.key);closeEditor(replace?'새 기도제목으로 업데이트했어요.':'내 기도제목을 저장했어요.');
  }

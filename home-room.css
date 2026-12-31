@@ -322,3 +322,14 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .live-group-list .group-row{margin-bottom:0}
 .group-row .group-box{padding:13px 8px 13px 18px}
 .group-row .group-copy small{margin-top:4px}
+/* 음악: 재생·일시정지 표시는 언제나 맨 왼쪽에 보인다 */
+.music-bar button[data-do=music]{justify-content:flex-start;gap:8px;overflow:hidden;min-height:42px}
+.music-bar button:not([data-do=music]){min-height:42px}
+.music-sign{flex:none}
+.music-name{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* 나의 기도제목 수정: 순서 바꾸기, 소제목 */
+.row-moves{display:flex;gap:6px;margin-left:auto}
+.row-moves button{width:36px;height:36px;padding:0;border:1px solid #c9d6c8;border-radius:10px;background:#fff;color:#3b5a4b;font-size:12px}
+#rows>:first-child [data-step="-1"],#rows>:last-child [data-step="1"]{opacity:.3;pointer-events:none}
+#manualPrayerForm .row-moves,#rows>:only-child .row-moves{display:none}
+.batch-section{width:calc(100% - 26px);margin:0 0 6px 26px;padding:4px 2px;border:0;border-bottom:1px dashed #c3d6c2;border-radius:0;background:none;color:#547968;font:inherit;font-size:14px;font-weight:700}

@@ -12,7 +12,9 @@ export function makeCards(rows, myId, myPrayers, monthKey, rank=()=>0) {
  }
  // Mine first, then in the order the user gave the groups, newest month next; people I entered keep the order in which I entered them.
  const cards=[...map.values()].sort((a,b)=>Number(b.id===myId)-Number(a.id===myId)||rank(a)-rank(b)||b.month.localeCompare(a.month)||Number(a.manual)-Number(b.manual)||(a.manual?a.since-b.since:0));
- for(const card of cards)card.prayers.sort((a,b)=>Number(b.urgent)-Number(a.urgent));
+ // Mine keeps the order I gave it, as on the edit screen; for others the urgent ones come first.
+ const place=new Map(myPrayers.map((p,i)=>[p.id,i]));
+ for(const card of cards)card.prayers.sort(card.id===myId?(a,b)=>place.get(a.prayer_id)-place.get(b.prayer_id):(a,b)=>Number(b.urgent)-Number(a.urgent));
  return cards;
 }
 // A card I wrote and the same person's own card are shown as one. Nothing stored is mixed: my card only sits inside the friend's.
