@@ -77,6 +77,8 @@ export function sceneView(width,height,full){
   const vh=Math.max(430,310*height/width), vw=vh*width/height, ground=vh*.74;
   return {vw,vh,ox:vw/2-198,oy:ground-326,ground};
 }
+// Screen height at which a full-grown tree begins; the verse stays above it.
+export function treeTop(width,height){const {vh,ground}=sceneView(width,height,true);return (ground-240)*height/vh}
 export function mountTree(canvas,days,answers,light,full=false){
   const ctx=canvas.getContext('2d'), base=document.createElement('canvas');
   const bg=base.getContext('2d');

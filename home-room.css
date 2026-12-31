@@ -84,19 +84,23 @@ body:not(.home-brand) .side-label{margin-top:0}
 #manualPrayerForm .row-remove{display:inline-block;border:0;background:none;color:#a0594c;font-size:12px;padding:8px}
 .remove-person{display:block;margin:18px auto 0;color:#a0594c}
 #import-text{min-height:190px}
-.import-count{margin:18px 0 8px;font-size:14px;line-height:1.6}
-.import-warn{color:#a0594c;font-size:13px;line-height:1.6;margin:6px 0}
-.import-lines{list-style:none;margin:0;padding:0}
-.import-lines li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0 5px 14px;font-size:14px;line-height:1.5}
-.import-lines li>span{min-width:0;overflow-wrap:anywhere}
-.import-lines .import-name{padding-left:0;margin-top:10px;border-top:1px solid var(--line);font-weight:700}
-.import-lines .import-skip span{color:#a3afa4;text-decoration:line-through}
-.import-lines li>span{flex:1}
-.import-lines li>b{flex:none;min-width:20px;color:#81978a;font-weight:600}
-.import-lines .import-prayer{padding-left:4px}
-.kind-pick{flex:none;display:flex;border:1px solid #d3ddd3;border-radius:10px;overflow:hidden;background:#fff}
-.kind-pick button{border:0;background:none;min-height:38px;padding:0 10px;color:#7a8b80;font-size:12px;font-weight:600}
-.kind-pick button[aria-pressed=true]{background:#547968;color:#fff}
+.import-count{margin:22px 0 10px;font-size:15px;color:#436553}
+.import-card{margin:0 0 12px;padding:4px 8px 4px 14px;border:1px solid #e0e7dc;border-radius:16px;background:#fcfdfa}
+.import-card h3{margin:10px 0 4px;font-size:14px;color:#547968}
+.import-card h3 small{font-weight:400;color:#7a8b80}
+.import-card ul{list-style:none;margin:0;padding:0}
+.import-card li+li{border-top:1px solid #eef2eb}
+.import-card li{display:flex;align-items:center;gap:8px;min-height:42px}
+.import-card .import-line{flex:1;min-width:0;padding:6px 0;font-size:16px;line-height:1.45;overflow-wrap:anywhere;word-break:keep-all}
+.import-card .import-name .import-line{font-size:18px;font-weight:700}
+.import-card .import-section .import-line{font-size:14px;font-weight:700;color:#547968}
+.import-kind{position:relative;flex:none;align-self:stretch;min-width:44px;display:flex;align-items:center;justify-content:flex-end}
+.import-kind i{display:flex;align-items:center;gap:4px;padding:3px 7px;border-radius:8px;color:#6f8276;font-size:12px;font-style:normal;font-weight:600}
+.import-kind i::after{content:"";width:4px;height:4px;margin-top:-2px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:.6}
+.import-name .import-kind i{background:#dfebdf;color:#35584a}
+.import-kind select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.import-kind:focus-within i{outline:2px solid #9dbba6;outline-offset:1px}
+.prayer-lines .prayer-section{list-style:none;margin:14px 0 2px -1.2em;padding:0;border:0;color:#547968;font-size:14px;font-weight:700;counter-increment:list-item 0}
 .size-pick{display:flex;gap:8px;margin-bottom:14px}
 .size-pick button{flex:1;min-height:48px;border:1px solid #d3ddd3;border-radius:12px;background:#fff;color:#436553;font-weight:600}
 .size-pick button[aria-pressed=true]{background:#547968;border-color:#547968;color:#fff}
@@ -138,12 +142,67 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 @media(max-width:850px){.main{padding-bottom:40px}}
 /* 유튜브 음악: 재생 중에는 플레이어가 보여야 한다 */
 #music-player{display:none}
-.yt-on.groups-page #music-player{display:block;position:sticky;bottom:0;z-index:1;height:210px;padding-bottom:10px;background:var(--paper)}
+/* 영상은 카드 아래에 두고 화면 아래에는 제목 한 줄만 고정한다 */
+.yt-on.group-detail #app{display:contents}
+.yt-on.group-detail #music-player{display:block;order:1;width:100%;max-width:356px;margin:14px auto}
+.yt-on.group-detail .pray-dock{order:2}
 #music-player iframe{display:block;width:100%;height:200px;border:0;border-radius:12px}
-.yt-on.group-detail .pray-dock{bottom:210px;padding-bottom:6px}
+.music-title button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .music-bar{gap:10px}
 /* 오늘의 말씀: 수채화 하늘에 쓴 글씨처럼 */
 .day-verse{position:relative;z-index:1;margin:clamp(14px,5dvh,46px) auto auto;max-width:330px;color:#7b7355;font-family:'Gowun Batang',serif;text-align:center;word-break:keep-all;text-wrap:balance}
-.day-verse blockquote{margin:0;font-size:21px;line-height:1.7}
-.day-verse figcaption{margin-top:8px;font-size:15px;opacity:.85}
-@media(max-height:620px){.day-verse blockquote{font-size:15.5px;line-height:1.55}.day-verse{margin-top:6px}.day-verse figcaption{margin-top:3px;font-size:13px}}
+.day-verse blockquote{margin:0;font-size:calc(21px*var(--text-size,1));line-height:1.7}
+.day-verse figcaption{margin-top:8px;font-size:calc(15px*var(--text-size,1));opacity:.85}
+@media(max-height:620px){.day-verse blockquote{font-size:calc(15.5px*var(--text-size,1));line-height:1.55}.day-verse{margin-top:6px}.day-verse figcaption{margin-top:3px;font-size:13px}}
+
+.organize{padding-bottom:140px}
+.organize-head{position:sticky;top:0;z-index:4;margin:-18px -17px 12px;padding:calc(10px + env(safe-area-inset-top)) 17px 10px;background:var(--paper);border-bottom:1px solid var(--line)}
+.organize-head>div{display:flex;align-items:center;justify-content:space-between}
+.organize-head h1,.organize-head .sub{margin:0}
+.organize-head button{min-width:60px;min-height:44px;margin-right:-8px;border:0;background:none;color:#436553;font-size:16px;font-weight:600}
+.organize-box{margin-bottom:14px;padding:4px 14px 6px;border-radius:18px}
+.organize-box h2{margin:0;padding:10px 0 6px;font-size:16px}
+.organize-list .organize-box h2 small{display:inline;margin:0 0 0 4px;font-size:13px;font-weight:500;color:#71827a}
+.organize-box.grouped{background:#e6efe4;border:1px solid #c3d6c2}
+.organize-box.grouped h2{color:#35584a}
+.organize-box.loose{background:#fff;border:1px dashed #cfd6cc}
+.organize-box label:last-child,.organize-box label:has(+.twin){border-bottom:0}
+.organize-list label{display:flex;align-items:center;gap:14px;padding:13px 2px;border-bottom:1px solid var(--line);cursor:pointer}
+.organize-list .twin{display:block;margin:-6px 0 10px 40px;padding:7px 12px;border:0;border-radius:99px;background:#f7e9df;color:#8d5b41;font-size:13px;font-weight:600}
+.twin-card{margin:12px 0;padding:12px 14px;border-radius:12px;background:#f1f5ee}
+.twin-card p{margin:6px 0 0;overflow-wrap:anywhere}
+.organize-list input{flex:none;width:24px;height:24px;accent-color:#547968}
+.organize-list span{min-width:0;flex:1}
+.organize-list strong{font-size:16px}
+.organize-list small{display:block;margin-top:4px;font-size:13px;color:#71827a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.organize-dock{position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:5;width:min(100%,560px);padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:#f7f6f1;border-top:1px solid var(--line);text-align:center}
+.organize-dock p{margin:0 0 8px;font-size:14px;color:#547968;font-weight:600}
+.organize-dock>div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.organize-dock .btn{min-width:0;padding:9px 2px;font-size:13px;line-height:1.35}
+
+.pray-card.prayed .prayer-lines,.pray-card.prayed .avatar{opacity:.5}
+.organize-list small.also{color:#547968;font-weight:600}
+.group-pick{margin-bottom:16px;border:1px solid var(--line);border-radius:14px;padding:2px 14px}
+.group-pick label{display:flex;align-items:center;gap:12px;min-height:48px;font-size:16px}
+.group-pick label+label{border-top:1px solid var(--line)}
+.group-pick input{flex:none;width:22px;height:22px;accent-color:#547968}
+.split-pick{max-height:34vh;overflow:auto}
+.split-pick span{min-width:0;padding:8px 0;line-height:1.4;overflow-wrap:anywhere}
+.order-line{display:flex;align-items:center;justify-content:space-between;margin:12px 0 6px;font-size:14px;color:#71827a}
+.order-line button{min-height:44px;padding:0 4px;border:0;background:none;color:#436553;font-size:15px;font-weight:600}
+.order-list{list-style:none;margin:4px 0 18px;padding:0}
+.order-list li{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 8px 8px 16px;border:1px solid var(--line);border-radius:16px;background:#fff}
+.order-list strong{flex:1;min-width:0;font-size:16px;overflow-wrap:anywhere}
+.order-list small{font-size:13px;font-weight:400;color:#71827a}
+.order-list button{flex:none;width:46px;height:46px;border:0;border-radius:12px;background:#e6efe4;color:#35584a;font-size:16px}
+.order-list button:disabled{opacity:.3}
+.import-line{border:0;background:none;color:inherit;font-family:inherit;resize:none;overflow:hidden;display:block}
+.import-card .import-line,.import-title{border-radius:8px}
+.import-line:focus,.import-title:focus{outline:2px solid #9dbba6;outline-offset:1px;background:#fff}
+.import-card .import-name .import-line{font-size:18px!important}
+.import-title{width:100%;min-height:42px;padding:4px 0;border:0;background:none;color:inherit;font:700 16px/1.4 inherit;font-family:inherit}
+.import-title::placeholder{color:#7a8b80;font-weight:500}
+.import-head h1{flex:1;min-width:0;font-size:22px}
+.import-head button{display:grid;place-items:center;min-width:44px}
+.import-head button:disabled{opacity:.28}
+.import-topic{font-size:16px;font-weight:400;border-top:1px solid #eef2eb;border-radius:0}
