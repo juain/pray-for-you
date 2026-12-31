@@ -148,10 +148,10 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .music-title button:first-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .music-bar{gap:10px}
 /* 오늘의 말씀: 수채화 하늘에 쓴 글씨처럼 */
-.day-verse{position:relative;z-index:1;margin:clamp(14px,5dvh,46px) auto auto;max-width:min(100%,calc(330px*var(--text-size,1)));color:#7b7355;font-family:'Gowun Batang',serif;text-align:center;word-break:keep-all;text-wrap:balance}
-.day-verse blockquote{margin:0;font-size:calc(21px*var(--text-size,1));line-height:1.7}
-.day-verse figcaption{margin-top:8px;font-size:calc(15px*var(--text-size,1));opacity:.85}
-@media(max-height:620px){.day-verse blockquote{font-size:calc(15.5px*var(--text-size,1));line-height:1.55}.day-verse{margin-top:6px}.day-verse figcaption{margin-top:3px;font-size:13px}}
+.day-verse{position:relative;z-index:1;margin:clamp(14px,5dvh,46px) auto auto;max-width:min(100%,calc(286px*var(--text-size,1)));color:#7b7355;font-family:'Gowun Batang',serif;text-align:center;word-break:keep-all;text-wrap:balance}
+.day-verse blockquote{margin:0;font-size:calc(18px*var(--text-size,1));line-height:1.7}
+.day-verse figcaption{margin-top:7px;font-size:calc(13.5px*var(--text-size,1));opacity:.85}
+@media(max-height:620px){.day-verse blockquote{font-size:calc(15px*var(--text-size,1));line-height:1.55}.day-verse{margin-top:6px}.day-verse figcaption{margin-top:3px;font-size:13px}}
 
 .organize{padding-bottom:140px}
 .organize-head{position:sticky;top:0;z-index:4;margin:-18px -17px 12px;padding:calc(10px + env(safe-area-inset-top)) 17px 10px;background:var(--paper);border-bottom:1px solid var(--line)}
@@ -184,7 +184,6 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .organize-dock>div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .organize-dock .btn{min-width:0;padding:9px 2px;font-size:13px;line-height:1.35}
 
-.pray-card.prayed .prayer-lines{opacity:.5}
 .organize-list small.also{color:#547968;font-weight:600}
 .group-pick{margin-bottom:16px;border:1px solid var(--line);border-radius:14px;padding:2px 14px}
 .group-pick label{display:flex;align-items:center;gap:12px;min-height:48px;font-size:16px}
@@ -225,7 +224,7 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .pray-card .card-sub{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;margin-top:4px}
 .pray-card .card-group{color:#4a7a5e;font-size:14px;font-weight:600;overflow-wrap:anywhere}
 .pray-card .person-card-head small.card-month{margin:0;font-size:10.5px;color:#a3b0a6}
-.done-mark{flex:none;color:#3f8a5c;font-size:14px;font-weight:700}
+.done-mark{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:#e1eedf;color:#3f8a5c}
 .group-detail .prayer-edit-screen{padding-top:14px}
 .group-detail #app:has(.prayer-edit-screen){padding-bottom:20px}
 /* 가입한 친구 카드와 내가 적은 카드를 한 장으로 */
@@ -317,3 +316,9 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .batch-foot .urgent-choice{border:1px solid #dfe3dc;border-radius:10px}
 .link.remove-person{display:flex;width:fit-content;margin:18px auto 0}
 .person-card-head .scope-pill{position:relative;top:2px}
+/* 그룹 이름 바로 뒤의 '들어가기' 화살표 */
+.group-row .go{display:inline-block;width:8px;height:8px;margin-left:9px;border:solid #7f9686;border-width:2px 2px 0 0;transform:rotate(45deg);vertical-align:2px}
+.live-group-list:has(.group-row){gap:8px}
+.live-group-list .group-row{margin-bottom:0}
+.group-row .group-box{padding:13px 8px 13px 18px}
+.group-row .group-copy small{margin-top:4px}

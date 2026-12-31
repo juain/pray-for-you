@@ -1,5 +1,5 @@
 import { verseOf } from './verses.mjs?v=2';
-import {growth, mountTree, verseLimit} from './prayer-tree.mjs?v=full-3';
+import {growth, mountTree, shineLevel, verseLimit} from './prayer-tree.mjs?v=pour-4';
 let unmountTree;
 import { roomMarkup, mountRoom } from './home-room.mjs';
 import { byId } from './eden-catalog.mjs';
@@ -174,13 +174,13 @@ addEventListener('resize',fitVerse);document.fonts?.ready.then(fitVerse);
 const SAMPLE_DAYS=18;
 function showHome(app){
  const days=user?prayerDays:SAMPLE_DAYS;
- const level = lightCount === null ? 0 : lightCount >= 6 ? 5 : lightCount >= 4 ? 4 : Math.min(lightCount, 3);
+ const level=user?shineLevel(lightCount):0;
  const fruitCount=user?prayers.filter(p=>p.answered).length:1;
  const tree=growth(days);
  const [verse,verseRef]=verseOf();
  app.innerHTML = `<div class="tree-home">
   <figure class="day-verse"><blockquote>${esc(verse)}</blockquote><figcaption>${esc(verseRef)}</figcaption></figure>
-  <div class="tree-illustration"><canvas role="img" aria-label="${tree.name}, 다 자란 나무 ${tree.mature}그루, 응답 ${fruitCount}개"></canvas></div>
+  <div class="tree-illustration"><canvas role="img" aria-label="${tree.name}, 다 자란 나무 ${tree.mature}그루, 응답 ${fruitCount}개${level?`, 하루 동안 ${lightCount}명이 나를 위해 기도함`:''}"></canvas></div>
   ${tree.mature>7 ? `<small>다 자란 나무 ${tree.mature}그루</small>` : ''}
   <button class="tree-start" data-nav="groups">중보기도 시작</button>
  </div>`;
@@ -242,13 +242,13 @@ function render(){
  }
  if(page==='groups'&&!selected){
   if(!showGroups){app.innerHTML='<p class="hint">기도 카드를 불러오고 있어요.</p>';return}
-  app.innerHTML=`<div class="detail-header pray-header">${backButton('data-do="list-back"')}<h1>기도 그룹</h1><button class="header-link end" data-do="new-group">+ 만들기</button></div><div class="live-group-list">${groups.map(g=>`<div class="group-row"><button class="group-box" data-do="open-group" data-id="${esc(g.id)}"><div class="group-copy"><strong>${esc(g.name)}</strong><small>${g.id===myList()?.id?'나만 보는 리스트':g.leader_id===user.id?'그룹장':'그룹원'}</small></div><span>›</span></button><button class="group-more" data-do="group-more" data-id="${esc(g.id)}" aria-label="${esc(g.name)} 더보기">더보기</button></div>`).join('')||'<p class="hint">아직 그룹이 없어요. 초대받은 링크나 코드는 마이에서 등록할 수 있어요.</p>'}</div>`;return}
+  app.innerHTML=`<div class="detail-header pray-header">${backButton('data-do="list-back"')}<h1>기도 그룹</h1><button class="header-link end" data-do="new-group">+ 만들기</button></div><div class="live-group-list">${groups.map(g=>`<div class="group-row"><button class="group-box" data-do="open-group" data-id="${esc(g.id)}"><div class="group-copy"><strong>${esc(g.name)}<i class="go" aria-hidden="true"></i></strong><small>${g.id===myList()?.id?'나만 보는 리스트':g.leader_id===user.id?'그룹장':'그룹원'}</small></div></button><button class="group-more" data-do="group-more" data-id="${esc(g.id)}" aria-label="${esc(g.name)} 더보기">더보기</button></div>`).join('')||'<p class="hint">아직 그룹이 없어요. 초대받은 링크나 코드는 마이에서 등록할 수 있어요.</p>'}</div>`;return}
  if(page==='groups'&&selected){
  const all=selected===ALL, g=all?null:groups.find(x=>x.id===selected); if(!all&&!g){selected=null;showGroups=true;return render()}
  const card=cards[cardIndex], today=todayCount(), leader=!all&&g.leader_id===user.id, mine=card?.id===user.id;
  app.innerHTML=`<div class="detail-header pray-header">${backButton('data-do="back"')}<h1>${all?'중보기도':esc(g.name)}</h1><div class="header-actions">${all?'<button class="link" data-do="show-groups">그룹 보기</button>':''}<button class="header-icon" data-do="menu" aria-label="메뉴" aria-expanded="${menuOpen}">☰</button></div>${menuOpen?`<div class="group-menu"><button data-do="import">기도 리스트 붙여넣기</button><button data-do="organize">기도 카드 정리</button></div>`:''}</div>
  <div class="card-progress"><button class="today-mini" data-do="calendar" aria-label="오늘의 기도 ${today.done} / ${today.total}명, 기도 달력 보기">오늘의 기도 <b>${today.done} / ${today.total}명</b> ›</button><span>${card?`${cardIndex+1} / ${cards.length}`:''}</span></div>
- ${card?`<article class="person-card pray-card ${cardDone(card)?'prayed':''}" id="personCard"><div class="person-card-head"><div><strong ${!mine&&!card.manual?'class="joined" title="연결된 친구"':''}>${mine?'나의 기도제목':esc(card.name)}${!mine&&!card.manual?LINKED:''}</strong><div class="card-sub">${all&&!mine&&card.groupIds.some(id=>id!==myList()?.id)?`<span class="card-group">${esc(cardLabel(card))}</span>`:''}<small class="card-month">${Number(card.month.slice(4))}월 기도제목</small>${mine&&oneScope()?scopePill(prayers[0]):''}</div></div>${cardDone(card)?'<span class="done-mark" role="img" aria-label="오늘 기도함">✓</span>':''}${mine?'<button class="my-settings" data-do="edit-prayers" aria-label="나의 기도제목 수정">수정</button>':canEditCard(card)?'<button class="my-settings" data-do="edit-manual" aria-label="이 카드 수정">수정</button>':!card.manual?'<button class="my-settings" data-do="rename-member" aria-label="이 친구 이름 바꾸기">수정</button>':''}</div>${prayerList(card.prayers)}${mine?'':writtenView(card)}</article>`:`<section class="card pray-empty"><h2>${all?'기도 리스트를 넣어 보세요':'아직 기도제목이 없어요'}</h2>${all||leader?'<p class="sub">가지고 있는 리스트를 붙여넣으면 사람별 카드로 나눠 드려요.</p><button class="btn" data-do="import">기도 리스트 붙여넣기</button>':''}</section>`}
+ ${card?`<article class="person-card pray-card ${cardDone(card)?'prayed':''}" id="personCard"><div class="person-card-head"><div><strong ${!mine&&!card.manual?'class="joined" title="연결된 친구"':''}>${mine?'나의 기도제목':esc(card.name)}${!mine&&!card.manual?LINKED:''}</strong><div class="card-sub">${all&&!mine&&card.groupIds.some(id=>id!==myList()?.id)?`<span class="card-group">${esc(cardLabel(card))}</span>`:''}<small class="card-month">${Number(card.month.slice(4))}월 기도제목</small>${mine&&oneScope()?scopePill(prayers[0]):''}</div></div>${cardDone(card)?'<span class="done-mark" role="img" aria-label="오늘 기도함" title="오늘 기도함"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span>':''}${mine?'<button class="my-settings" data-do="edit-prayers" aria-label="나의 기도제목 수정">수정</button>':canEditCard(card)?'<button class="my-settings" data-do="edit-manual" aria-label="이 카드 수정">수정</button>':!card.manual?'<button class="my-settings" data-do="rename-member" aria-label="이 친구 이름 바꾸기">수정</button>':''}</div>${prayerList(card.prayers)}${mine?'':writtenView(card)}</article>`:`<section class="card pray-empty"><h2>${all?'기도 리스트를 넣어 보세요':'아직 기도제목이 없어요'}</h2>${all||leader?'<p class="sub">가지고 있는 리스트를 붙여넣으면 사람별 카드로 나눠 드려요.</p><button class="btn" data-do="import">기도 리스트 붙여넣기</button>':''}</section>`}
  <div class="pray-dock">${card?`<div class="card-controls"><button class="btn secondary" data-do="previous" ${cardIndex===0?'disabled':''}>이전</button><button class="btn" data-do="next">${cardIndex===cards.length-1?'기도 마치기':'다음 기도'} →</button></div>`:''}<div class="music-bar ${isYouTube()?'music-title':''}"><button data-do="music" aria-pressed="${music.playing}">${esc(musicLabel())}</button><button data-do="music-pick">음악 바꾸기</button></div></div>`;return}
  if(page==='my') app.innerHTML=renderMy();
 }
@@ -452,6 +452,12 @@ function dragOrder(e){
  document.addEventListener('pointermove',move);document.addEventListener('pointerup',stop);document.addEventListener('pointercancel',stop);timer=requestAnimationFrame(roll);
 }
 document.addEventListener('pointerdown',dragOrder);
+// Tapping the dark area closes a small window, unless something typed in it would be lost.
+let pressedOutside=false;
+const outside=e=>e.target.classList?.contains('modal-back');
+const typedInWindow=()=>[...document.querySelectorAll('#modal textarea,#modal input:not([type=checkbox]):not([type=radio]):not([readonly])')].some(x=>x.value.trim()!==x.defaultValue.trim());
+document.addEventListener('pointerdown',e=>{pressedOutside=outside(e)});
+document.addEventListener('click',e=>{if(pressedOutside&&outside(e)&&!typedInWindow())close()});
 document.addEventListener('input',e=>{if(e.target.closest('[data-editor]:not(#organize-form)'))unsaved=true});
 function groupPick(list){
  return groups.filter(g=>g.leader_id===user.id&&g.id!==myList()?.id).map(g=>{const n=list.filter(c=>c.groupIds.includes(g.id)).length, all=n===list.length;return `<label><input type="checkbox" value="${esc(g.id)}" data-was="${all}" ${all?'checked':''}><span>${esc(g.name)}${n&&!all?` <small>${n}장은 이미 있어요</small>`:''}</span></label>`}).join('');
@@ -664,7 +670,8 @@ async function sessionChanged(session){const nextUser=session?.user||null;
 async function afterLogin(){
  const start=sessionStorage.getItem('pfy-start');sessionStorage.removeItem('pfy-start');
  if(sessionStorage.getItem('pfy-invite'))simpleForm('join');else if(start==='groups')await openPrayer();else if(start==='my'){page='my';render()}}
-async function refreshPrayerLight() {
+async function refreshPrayerLight(quiet) {
+ if (quiet===true && user) {const actor=user.id,{data,error}=await client.rpc('prayer_light_count');if(!error&&user?.id===actor&&data!==lightCount){lightCount=data;if(page==='home')render()}return}
  if (!user || page !== 'home' || roomEditing || prayerEditor !== null || document.hidden) return;
  const actor = user.id;
  const {data,error} = await client.rpc('prayer_light_count');
@@ -810,7 +817,10 @@ document.addEventListener('click',async e=>{
  else if(act==='calendar'){calendarOffset=0;await openCalendar()}
  else if(act==='calendar-month'){calendarOffset=Math.min(0,calendarOffset+Number(b.dataset.step));await openCalendar()}
  else if(act==='previous'&&cardIndex>0){cardIndex--;render();scrollTo(0,0)}
- else if(act==='next'){const card=cards[cardIndex], again=!card||card.id===user.id||cardDone(card);b.disabled=true;if(card&&(card.manual||card.id!==user.id)){for(const one of [card,...(card.written||[])])for(const target of cardGroups(one)){const {error}=await client.rpc('complete_prayer_card',{target,person:one.id,manual:one.manual});if(error)throw error}await loadProgress()}const step=nextCard(again);if(step>=0){cardIndex=step;render();scrollTo(0,0)}else if(selected===ALL){render();const left=todayCount();modal(`${head('기도를 마쳤어요')}<p>${left.total===left.done?`오늘 ${left.total}명을 위해 모두 기도했어요.`:`아직 기도하지 않은 사람이 ${left.total-left.done}명 있어요.`}</p><div class="form-actions"><button class="btn secondary" data-do="calendar">기도 달력</button><button class="btn" data-do="pray-home">홈으로</button></div>`)}else{render();const next=groups[groups.findIndex(g=>g.id===selected)+1];modal(`${head('이 그룹의 기도가 끝났어요')}<p>${next?'다음 그룹으로 넘어갈까요?':'그룹 목록으로 돌아갈까요?'}</p><div class="form-actions"><button class="btn secondary" data-do="close">여기서 마치기</button><button class="btn" data-do="${next?'next-group':'finish'}">${next?'다음 그룹':'그룹 목록'}</button></div>`)}}
+ else if(act==='next'){const card=cards[cardIndex], again=!card||card.id===user.id||cardDone(card);b.disabled=true;if(card&&(card.manual||card.id!==user.id)){for(const one of [card,...(card.written||[])])for(const target of cardGroups(one)){const {error}=await client.rpc('complete_prayer_card',{target,person:one.id,manual:one.manual});if(error)throw error}await loadProgress()}
+  // My own prayer lights my tree too. Moving on does not wait for it or fail with it.
+  else if(card)client.rpc('pray_for_myself').then(({error})=>error||refreshPrayerLight(true),()=>{});
+  const step=nextCard(again);if(step>=0){cardIndex=step;render();scrollTo(0,0)}else if(selected===ALL){render();const left=todayCount();modal(`${head('기도를 마쳤어요')}<p>${left.total===left.done?`오늘 ${left.total}명을 위해 모두 기도했어요.`:`아직 기도하지 않은 사람이 ${left.total-left.done}명 있어요.`}</p><div class="form-actions"><button class="btn secondary" data-do="calendar">기도 달력</button><button class="btn" data-do="pray-home">홈으로</button></div>`)}else{render();const next=groups[groups.findIndex(g=>g.id===selected)+1];modal(`${head('이 그룹의 기도가 끝났어요')}<p>${next?'다음 그룹으로 넘어갈까요?':'그룹 목록으로 돌아갈까요?'}</p><div class="form-actions"><button class="btn secondary" data-do="close">여기서 마치기</button><button class="btn" data-do="${next?'next-group':'finish'}">${next?'다음 그룹':'그룹 목록'}</button></div>`)}}
  else if(act==='pray-home'){close();selected=null;page='home';stopMusic(true);render()}
  else if(act==='next-group'){const next=groups[groups.findIndex(g=>g.id===selected)+1];close();if(next)await openPrayer(next.id)}
  else if(act==='finish'){close();selected=null;showGroups=true;render()}
