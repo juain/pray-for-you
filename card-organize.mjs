@@ -13,6 +13,7 @@ export async function moveCard(client,card,target,links=[]){
   await link(client,id,links);
   await removeCard(client,card.id);
  }catch(error){await client.from('manual_members').delete().eq('id',id).select('id');throw error}
+ return id;
 }
 // Puts one card in more groups or takes it out of some. Leaving its home group moves it to my own list.
 export async function placeCard(client,card,add,drop,mine){

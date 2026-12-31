@@ -12,11 +12,11 @@ export function parseLink(value){
  return /^[\w-]{12,}$/.test(list)?{list}:null;
 }
 
-const KEY='pfy-music';
+const KEY='pfy-music', VOLUME=.8; // Loudness is set with the phone's own buttons.
 let saved={};try{saved=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
-export const music={playing:false,title:'',on:!!saved.on,volume:Number.isFinite(saved.volume)?Math.min(1,Math.max(0,saved.volume)):.8,link:typeof saved.link==='string'&&parseLink(saved.link)?saved.link:'',onchange:null,onerror:null};
+export const music={playing:false,title:'',on:!!saved.on,link:typeof saved.link==='string'&&parseLink(saved.link)?saved.link:'',onchange:null,onerror:null};
 export const isYouTube=()=>!!(music.link||DEFAULT_LINK);
-const remember=()=>{try{localStorage.setItem(KEY,JSON.stringify({on:music.on,volume:music.volume,link:music.link}))}catch{}};
+const remember=()=>{try{localStorage.setItem(KEY,JSON.stringify({on:music.on,link:music.link}))}catch{}};
 
 // The built-in piece is an audio file: phones mute generated sound in silent mode.
 let audio;
@@ -25,7 +25,7 @@ async function startBuiltIn(){
   audio=new Audio(new URL('./prayer-music.mp3',import.meta.url));audio.loop=true;
   audio.onplaying=()=>setPlaying(true);audio.onpause=()=>{if(!player)setPlaying(false)};
  }
- audio.volume=music.volume;
+ audio.volume=VOLUME;
  await audio.play();
 }
 const stopBuiltIn=()=>audio?.pause();
@@ -55,7 +55,7 @@ async function startYouTube(link){
  player=new YT.Player(slot,{host:'https://www.youtube-nocookie.com',width:'100%',height:'200',videoId:video,
   playerVars:{playsinline:1,rel:0,...(list?{listType:'playlist',list,loop:1}:{})},
   events:{
-   onReady:e=>{e.target.setVolume(music.volume*100);if(wanted)e.target.playVideo()},
+   onReady:e=>{e.target.setVolume(VOLUME*100);if(wanted)e.target.playVideo()},
    onStateChange:e=>{if(e.data===0&&video){e.target.seekTo(0);e.target.playVideo()}else if(e.data===1){setTitle(e.target.getVideoData?.().title);if(wanted)setPlaying(true);else e.target.pauseVideo()}else if(e.data===2)setPlaying(false)},
    onError:e=>{stopMusic();dropPlayer();music.onerror?.([101,150].includes(e.data)?'이 영상은 다른 앱에서 재생할 수 없게 막혀 있어요. 다른 링크를 넣어 주세요.':'이 링크의 음악을 재생할 수 없어요. 다른 링크를 넣어 주세요.')}
   }});
@@ -78,8 +78,4 @@ export function stopMusic(keep=false){
  wanted=false;stopBuiltIn();player?.pauseVideo?.();show(false);setPlaying(false);
 }
 export function setLink(link){stopMusic(true);dropPlayer();music.link=link;music.title='';remember()}
-export function setVolume(value){
- music.volume=Math.min(1,Math.max(0,value));remember();
- player?.setVolume?.(music.volume*100);
- if(audio)audio.volume=music.volume;
-}
+

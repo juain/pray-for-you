@@ -15,14 +15,26 @@ export function makeCards(rows, myId, myPrayers, monthKey, rank=()=>0) {
  for(const card of cards)card.prayers.sort((a,b)=>Number(b.urgent)-Number(a.urgent));
  return cards;
 }
-// The user's own order first; a group not placed yet goes last, but before the private list when that closes the order.
-export function sortGroups(groups, saved, listId) {
- const placed=saved.map(id=>groups.find(g=>g.id===id)).filter(Boolean), rest=groups.filter(g=>!placed.includes(g)&&g.id!==listId), list=groups.find(g=>g.id===listId);
- if(!list)return [...placed,...rest];
- if(!placed.includes(list))return [...placed,...rest,list];
- return placed.at(-1)===list?[...placed.slice(0,-1),...rest,list]:[...placed,...rest];
+// A card I wrote and the same person's own card are shown as one. Nothing stored is mixed: my card only sits inside the friend's.
+export function linkCards(cards, links) {
+ const friends=new Map(cards.filter(c=>!c.manual).map(c=>[c.id,Object.assign(c,{written:[]})]));
+ return cards.filter(c=>{const friend=c.manual&&friends.get(links.get(c.id));if(friend)friend.written.push(c);return !friend});
 }
-// A card in several groups belongs to the first of them; the private list counts only for cards in no other group.
-export function groupRank(groups, listId) {
- return card=>{const ids=card.groupIds.filter(id=>id!==listId);return Math.min(...(ids.length?ids:card.groupIds).map(id=>groups.findIndex(g=>g.id===id)))};
+// The saved order holds groups and single cards that are in no group. A group not placed yet goes last, but before the private list when that closes the order.
+export function fullOrder(groups, saved, listId) {
+ const rest=groups.map(g=>g.id).filter(id=>id!==listId&&!saved.includes(id)), list=groups.some(g=>g.id===listId);
+ if(!list)return [...saved,...rest];
+ if(!saved.includes(listId))return [...saved,...rest,listId];
+ return saved.at(-1)===listId?[...saved.slice(0,-1),...rest,listId]:[...saved,...rest];
+}
+export function sortGroups(groups, saved, listId) {
+ return fullOrder(groups,saved,listId).map(id=>groups.find(g=>g.id===id)).filter(Boolean);
+}
+// A card in several groups belongs to the first of them. A card in no group has its own place, or the private list's until the user gives it one.
+export function cardRank(order, listId) {
+ return card=>{
+  const ids=card.groupIds.filter(id=>id!==listId), at=ids.map(id=>order.indexOf(id)).filter(i=>i>=0);
+  if(ids.length)return at.length?Math.min(...at):order.length;
+  const own=order.indexOf(card.id);return own>=0?own:order.indexOf(listId);
+ };
 }

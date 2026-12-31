@@ -4,12 +4,12 @@ let unmountTree;
 import { roomMarkup, mountRoom } from './home-room.mjs';
 import { byId } from './eden-catalog.mjs';
 import { savePrayer } from './prayer-api.mjs';
-import { createGroup, joinGroup, inviteGroup } from './groups.mjs';
-import { makeCards , sortGroups, groupRank } from './cards.mjs?v=4';
-import { parseList, groupCards, splitSection, NO_NAME, isName } from './prayer-import.mjs?v=7';
-import { music, startMusic, stopMusic, setVolume, setLink, parseLink, isYouTube } from './prayer-music.mjs?v=title-1';
+import { createGroup, joinGroup, inviteGroup, renameGroup } from './groups.mjs?v=rename-1';
+import { makeCards, linkCards, sortGroups, fullOrder, cardRank } from './cards.mjs?v=6';
+import { parseList, groupCards, splitSection, NO_NAME, isName, nameLine, isMine } from './prayer-import.mjs?v=8';
+import { music, startMusic, stopMusic, setLink, parseLink, isYouTube } from './prayer-music.mjs?v=no-volume-1';
 import {profileOf} from './profile.mjs?v=3';
-import { placeCard, mergeCards, takeCards, missing, alike, pieces, splitCard, widerAudience, sameAudience } from './card-organize.mjs?v=4';
+import { placeCard, mergeCards, takeCards, missing, alike, pieces, splitCard, widerAudience, sameAudience } from './card-organize.mjs?v=5';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,18 +18,29 @@ let user=null, profile=null, prayers=[], groups=[], shares=[], historyRows=[], p
 let mySection='', groupOpenedFromMy=false;
 // ALL is my own prayer order: my list and everyone in my groups, one card per person.
 const ALL='all', MY_LIST='내 기도 리스트';
-let orderDraft=null; // group ids while the user is changing the group order
+let archived=[]; // My topics that a newly written set replaced; kept for the history only.
+let savedOrder=[]; // The user's own order: groups and cards that are in no group.
 let listKey=null, showGroups=false, openTicket=0, importItems=[];
 const myList=()=>groups.find(g=>g.leader_id===user.id&&g.name===MY_LIST);
+const canInvite=g=>g.name!==MY_LIST; // Any member may invite; the private list is for me alone.
+const canRename=g=>g.leader_id===user.id&&g.name!==MY_LIST; // The private list is found by its name, so that name stays.
 // A card I entered lives in one group (home) and may also be shown in others.
 const canEditCard=c=>c.manual&&groups.some(g=>g.id===c.home&&g.leader_id===user.id);
+// Features kept for later. Only the preview sets this flag, so the real app never lists them.
+const LATER=window.PFY_PREVIEW===true;
 let roomEditing=false, prayerEditor=null;
+let fromOrganize=false, organizeAt=0; // An editor opened from the card list goes back to it.
 let eden=null, seedHistory=null, lightCount=null;
 let nicknames=new Map(); // Names I gave to joined members; only I see them.
+let links=new Map(), allCards=[]; // Cards I wrote -> the joined friend they belong to; allCards also holds the ones shown inside a friend's card.
 const invite = new URL(location.href).searchParams.get('invite');
 if (invite) { sessionStorage.setItem('pfy-invite', invite); history.replaceState(null,'',location.pathname); }
 const client = window.supabase?.createClient('https://xpxhvxifdnlcbroqbmxx.supabase.co','sb_publishable_2bKdMkgVeYzCfx4rKNxkDA_v86jNlSG');
 const notice = m => { $('#notice').textContent = m || ''; };
+// Every screen goes back the same way: '‹ 이전' at the top left. Saving is at the bottom; small windows close with ×.
+const backButton=act=>`<button type="button" class="header-link" ${act}>‹ 이전</button>`;
+const editBar=(title,side='',sub='')=>`<header class="organize-head"><div class="edit-bar">${backButton('data-do="prayer-cancel"')}<h1 tabindex="-1">${title}</h1><span class="edit-side">${side}</span></div>${sub}</header>`;
+let unsaved=false; // Something was typed on the open editing screen and not saved yet.
 const modal = body => { $('#modal').innerHTML=`<div class="modal-back"><div class="modal" role="dialog" aria-modal="true">${body}</div></div>`; $('#modal input:not([type=checkbox]),#modal textarea')?.focus(); };
 const close = () => { $('#modal').innerHTML=''; };
 const head = title => `<div class="modal-head"><h2>${esc(title)}</h2><button type="button" class="close" data-do="close" aria-label="닫기">×</button></div>`;
@@ -49,7 +60,7 @@ function pickTextSize(){
  modal(`${head('글씨 크기')}<div class="size-pick">${TEXT_SIZES.map(([size,label])=>`<button type="button" data-do="text-size-set" data-size="${size}" aria-pressed="${size===textSize}">${label}</button>`).join('')}</div><p>말씀과 기도제목이 이 크기로 보여요.</p>`);
 }
 function pickMusic(){
- modal(`${head('기도 음악 바꾸기')}<form id="music-form"><label class="field" for="music-link">유튜브 또는 유튜브 뮤직 링크</label><input class="input" id="music-link" inputmode="url" autocomplete="off" required maxlength="500" placeholder="https://music.youtube.com/watch?v=…" value="${esc(music.link)}"><p class="hint">곡이나 재생목록의 공유 링크를 붙여넣어 주세요. 이 기기에 저장돼요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions">${music.link?'<button type="button" class="btn secondary" data-do="music-default">기본 음악으로</button>':'<button type="button" class="btn secondary" data-do="close">취소</button>'}<button class="btn">저장하고 재생</button></div></form>`);
+ modal(`${head('기도 음악 바꾸기')}<form id="music-form"><label class="field" for="music-link">유튜브 또는 유튜브 뮤직 링크</label><input class="input" id="music-link" inputmode="url" autocomplete="off" required maxlength="500" placeholder="https://music.youtube.com/watch?v=…" value="${esc(music.link)}"><p class="hint">곡이나 재생목록의 공유 링크를 붙여넣어 주세요. 이 기기에 저장돼요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions">${music.link?'<button type="button" class="btn secondary" data-do="music-default">기본 음악으로</button>':''}<button class="btn">저장하고 재생</button></div></form>`);
 }
 function navigation(){
  document.body.classList.toggle('group-detail',page==='groups'&&!!selected);
@@ -65,32 +76,54 @@ function navigation(){
 function labelPrayer(p){return p.scope==='common'?'전체 공개':p.scope==='private'?'비공개':groups.filter(g=>shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)).map(g=>g.name).join(', ')||'그룹 공개'}
 // One card in several groups is prayed for once a day, wherever it is first shown.
 const prayed=x=>x.is_manual?Object.values(progress).flat().some(y=>y.is_manual&&y.member_id===x.member_id&&y.completed):x.completed;
+const LINKED='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" role="img" aria-label="연결된 친구"><path d="M10 14a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.2 1.2M14 10a5 5 0 0 0-7.1 0l-3 3a5 5 0 0 0 7.1 7.1l1.2-1.2"/></svg>';
 const cardGroups=card=>card.manual?groups.filter(g=>(progress[g.id]||[]).some(x=>x.is_manual&&x.member_id===card.id)).map(g=>g.id):card.groupIds;
-function cardDone(card){const has=id=>(progress[id]||[]).some(x=>x.member_id===card.id&&x.is_manual===card.manual&&x.completed);return card.manual?cardGroups(card).some(has):card.groupIds.length>0&&card.groupIds.every(has)}
+function cardDone(card){return ownDone(card)&&(card.written||[]).every(ownDone)}
+function ownDone(card){const has=id=>(progress[id]||[]).some(x=>x.member_id===card.id&&x.is_manual===card.manual&&x.completed);return card.manual?cardGroups(card).some(has):card.groupIds.length>0&&card.groupIds.every(has)}
 // Inside one group, people already prayed for in another group are skipped; going through a finished group again shows everyone.
 function nextCard(again){
  const ahead=selected===ALL?-1:cards.findIndex((c,i)=>i>cardIndex&&c.id!==user.id&&!cardDone(c));
  return ahead>=0?ahead:(selected===ALL||again)&&cardIndex<cards.length-1?cardIndex+1:-1;
 }
-function todayCount(){const people=new Map();for(const x of Object.values(progress).flat()){const key=x.is_manual+x.member_id;people.set(key,(people.get(key)??true)&&prayed(x))}return {total:people.size,done:[...people.values()].filter(Boolean).length}}
-function completion(g){const list=progress[g.id]||[];return {total:list.length,done:list.filter(prayed).length}}
-function historyView(){const months=[...new Set(historyRows.map(x=>x.month.slice(0,7)))].sort().reverse();return months.map(month=>{const latest=new Map();for(const h of historyRows.filter(x=>x.month.slice(0,7)<=month).sort((a,b)=>a.month.localeCompare(b.month)))latest.set(h.prayer_id,h);const entries=[...latest.values()];return `<section class="history-day"><h3>${esc(month.slice(0,4))}년 ${Number(month.slice(5))}월</h3><ol>${entries.map(x=>`<li>${x.urgent?'⚑ ':''}${esc(x.content)}</li>`).join('')}</ol></section>`}).join('')||'<p class="hint">아직 월별 기록이 없어요.</p>'}
+// A linked friend and the card I wrote for them count as one person.
+function personKeys(list){const friends=new Set(list.filter(x=>!x.is_manual).map(x=>x.member_id));return x=>x.is_manual&&friends.has(links.get(x.member_id))?'false'+links.get(x.member_id):x.is_manual+x.member_id}
+function countPeople(list){const people=new Map(), keyOf=personKeys(list);for(const x of list){const key=keyOf(x);people.set(key,(people.get(key)??true)&&prayed(x))}return {total:people.size,done:[...people.values()].filter(Boolean).length}}
+const todayCount=()=>countPeople(Object.values(progress).flat());
+function historyView(){
+ const list=entries=>`<ol>${entries.map(x=>`<li>${x.urgent?'⚑ ':''}${esc(x.content)}</li>`).join('')}</ol>`, day=value=>new Intl.DateTimeFormat('ko-KR',{dateStyle:'long',timeZone:'Asia/Seoul'}).format(new Date(value));
+ const until=new Map(archived.map(p=>[p.id,monthKey(p.archived_at)])), sets=archived.reduce((m,p)=>m.set(p.archived_at,[...(m.get(p.archived_at)||[]),p]),new Map());
+ // Topics replaced as a set are listed once with the day they were replaced; they leave the monthly list from that month on.
+ const old=[...sets].sort((x,y)=>y[0].localeCompare(x[0])).map(([at,entries])=>`<section class="history-day"><h3>${day(at)}까지의 기도제목</h3>${list(entries)}</section>`).join('');
+ const months=[...new Set(historyRows.map(x=>x.month.slice(0,7)))].sort().reverse();
+ const monthly=months.map(month=>{const latest=new Map();for(const h of historyRows.filter(x=>x.month.slice(0,7)<=month&&!(until.get(x.prayer_id)<=month.replace('-',''))).sort((a,b)=>a.month.localeCompare(b.month)))latest.set(h.prayer_id,h);return latest.size?`<section class="history-day"><h3>${esc(month.slice(0,4))}년 ${Number(month.slice(5))}월</h3>${list([...latest.values()])}</section>`:''}).join('');
+ return old+monthly||'<p class="hint">아직 월별 기록이 없어요.</p>';
+}
+function writtenView(card){
+ if(card.manual)return '';
+ const extra=missing(card.prayers,card.written);
+ return (extra.length?`<section class="written"><h3>내가 적은 기도제목</h3>${prayerList(extra)}</section>`:'')+lookalikes(card).map(c=>`<button class="same-hint" data-do="link-ask" data-a="${esc(c.id)}" data-b="${esc(card.id)}">내가 적은 ‘${esc(c.name)}’ 카드와 같은 사람인가요? ›</button>`).join('');
+}
+const scopeIcon=path=>`<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const SCOPE_ICONS={common:scopeIcon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),groups:scopeIcon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.200 .8 3.500 2.700 3.500 5.600"/>'),private:scopeIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')};
+const scopePill=p=>`<span class="scope-pill ${p.scope}">${SCOPE_ICONS[p.scope]||''}${esc(labelPrayer(p))}</span>`;
+// When every topic of mine has the same visibility it is said once beside the title, not on each line.
+const oneScope=()=>prayers.length>0&&new Set(prayers.map(labelPrayer)).size===1;
 function prayerList(items, manageAnswers=false){
  const parts=new Map();for(const p of items){const {section}=splitSection(p.content);parts.set(section,[...(parts.get(section)||[]),p])}
- return `<ol class="prayer-lines">${[...parts].map(([section,list])=>(section?`<li class="prayer-section">${esc(section)}</li>`:'')+list.map(p=>`<li><div class="prayer-line"><span>${p.urgent?'<span class="urgent-icon">⚑ 긴급</span>':''}${esc(splitSection(p.content).text)}</span>${manageAnswers ? `<button class="answer-toggle" aria-pressed="${!!p.answered}" data-do="answer" data-id="${esc(p.id)}">${p.answered ? '✓ 응답됨' : '응답 표시'}</button>` : ''}${p.owner_id===user.id?`<span class="line-controls"><span class="scope-label">${esc(labelPrayer(p))}</span></span>`:''}</div></li>`).join('')).join('')}</ol>`;
+ return `<ol class="prayer-lines">${[...parts].map(([section,list])=>(section?`<li class="prayer-section">${esc(section)}</li>`:'')+list.map(p=>`<li><div class="prayer-line"><span>${p.urgent?'<span class="urgent-icon">⚑ 긴급</span>':''}${esc(splitSection(p.content).text)}</span>${manageAnswers ? `<button class="answer-toggle" aria-pressed="${!!p.answered}" data-do="answer" data-id="${esc(p.id)}">${p.answered ? '✓ 응답됨' : '응답 표시'}</button>` : ''}${p.owner_id===user.id&&!oneScope()?`<span class="line-controls">${scopePill(p)}</span>`:''}</div></li>`).join('')).join('')}</ol>`;
 }
 function renderMy() {
  const provider = user.app_metadata?.provider || user.identities?.[0]?.provider;
  const providerLabel = provider === 'kakao' ? '카카오' : provider === 'google' ? 'Google' : '확인할 수 없음';
  const menus = [
-  ['account', '내 계정'], ['prayers', '나의 기도제목'], ['seeds','씨앗 내역'],
+  ['account', '내 계정'], ['prayers', '나의 기도제목'], ...(LATER ? [['seeds','씨앗 내역'], ['decorate','에덴동산 꾸미기']] : []),
   ['calendar', '기도 달력'], ['groups', '내 그룹'],
   ['pick-invite', '친구 초대'], ['join', '초대 링크·코드 등록'], ['text-size', '글씨 크기'], ['help', '도움말'], ['policies', '이용 안내']
  ];
  const title = menus.find(([key]) => key === mySection)?.[1] || '마이';
  const heading = mySection
-  ? `<div class="overview-head my-heading"><button class="header-icon" data-do="my-menu" aria-label="마이로 돌아가기">‹</button><h1>${title}</h1></div>`
-  : `<div class="detail-header pray-header my-top"><button class="header-link" data-nav="home">‹ 홈</button><h1>${title}</h1><button class="header-link end" data-nav="groups">중보기도 ›</button></div>`;
+  ? `<div class="detail-header pray-header my-top">${backButton('data-do="my-menu"')}<h1>${title}</h1></div>`
+  : `<div class="detail-header pray-header my-top">${backButton('data-nav="home"')}<h1>${title}</h1></div>`;
  if (mySection === 'account') {
   return `${heading}<section class="card"><dl class="account-info">
    <div><dt>이름</dt><dd>${esc(profile.display_name)}</dd><button class="btn secondary small" data-do="edit-profile">이름 수정</button></div>
@@ -106,7 +139,7 @@ function renderMy() {
  }
  if (mySection === 'prayers') {
   return `${heading}<section class="overview-current">
-   <div class="overview-subhead"><h2>현재 기도제목</h2>${prayers.length ? '<button class="link" data-do="edit-prayers">수정</button>' : ''}</div>
+   <div class="overview-subhead"><h2>현재 기도제목 ${oneScope()?scopePill(prayers[0]):''}</h2>${prayers.length ? '<button class="link" data-do="edit-prayers">수정</button>' : ''}</div>
    ${prayers.length ? prayerList(prayers,true) : '<p class="hint">아직 기도제목이 없어요.</p>'}
    <button class="btn small" data-do="new">+ 추가</button>
   </section><div class="overview-history-head"><h2>기도 히스토리</h2><span class="scope-label">월간</span></div><div class="card">${historyView()}</div>`;
@@ -117,16 +150,16 @@ function renderMy() {
  if (mySection === 'help') {
   return `${heading}<section class="card my-help">
    <details><summary>기도제목은 누가 볼 수 있나요?</summary><p>전체 공개는 내가 속한 모든 그룹, 그룹 공개는 선택한 그룹에만 공유돼요. 비공개는 나만 볼 수 있어요.</p></details>
-   <details><summary>그룹에 어떻게 참여하나요?</summary><p>그룹장의 초대 링크를 열고 로그인한 다음 참여를 눌러 주세요. 마이의 ‘초대 링크·코드 등록’에서도 입력할 수 있어요.</p></details>
+   <details><summary>그룹에 어떻게 참여하나요?</summary><p>그룹 사람이 보낸 초대 링크를 열고 로그인한 다음 참여를 눌러 주세요. 마이의 ‘초대 링크·코드 등록’에서도 입력할 수 있어요.</p></details>
    <details><summary>붙여넣은 기도 리스트는 누가 보나요?</summary><p>‘내 기도 리스트’에 넣은 이름과 기도제목은 나만 볼 수 있어요. 다른 그룹을 골라 넣으면 그 그룹원도 함께 봐요.</p></details>
-   <details><summary>초대 링크는 어떻게 보내나요?</summary><p>마이의 ‘친구 초대’에서 내가 그룹장인 그룹을 고르고, 링크를 만들어 카카오톡으로 보내세요.</p></details>
+   <details><summary>초대 링크는 어떻게 보내나요?</summary><p>마이의 ‘친구 초대’에서 그룹을 고르고, 링크를 만들어 카카오톡으로 보내세요.</p></details>
   </section>`;
  }
  if (mySection === 'policies') {
   return `${heading}<section class="card my-help"><p>운영자 주안 · 문의 <a href="mailto:lyel@naver.com">lyel@naver.com</a> · 0507-1478-0946</p><p class="hint">아래 문서는 검토 중인 초안입니다.</p><p><a href="./policy-draft.html">개인정보 처리방침 및 이용약관 초안 보기</a></p></section>`;
  }
  return `${heading}<button class="card my-profile" data-do="my-section" data-section="account" aria-label="내 계정"><span class="avatar" aria-hidden="true">${esc(profile.display_name.slice(0,1))}</span><span><strong>${esc(profile.display_name)}</strong><small>로그인 방식 · ${providerLabel}</small></span><span aria-hidden="true">›</span></button>
- <div class="my-menu card">${menus.slice(1).map(([key, label]) => `<button ${key === 'calendar' || key === 'pick-invite' || key === 'join' || key === 'text-size' ? `data-do="${key}"` : `data-do="my-section" data-section="${key}"`}>${label}<span aria-hidden="true">›</span></button>`).join('')}</div>
+ <div class="my-menu card">${menus.slice(1).map(([key, label]) => `<button ${key === 'decorate' ? 'data-nav="decorate"' : key === 'calendar' || key === 'pick-invite' || key === 'join' || key === 'text-size' ? `data-do="${key}"` : `data-do="my-section" data-section="${key}"`}>${label}${key === 'seeds' || key === 'decorate' ? ' <small class="later">(배포 시 생략)</small>' : ''}<span aria-hidden="true">›</span></button>`).join('')}</div>
  <button class="link my-logout" data-do="logout">로그아웃</button>`;
 }
 // The tree makes room for the verse; the letters shrink only if even the smallest tree would be touched.
@@ -209,23 +242,22 @@ function render(){
  }
  if(page==='groups'&&!selected){
   if(!showGroups){app.innerHTML='<p class="hint">기도 카드를 불러오고 있어요.</p>';return}
-  const today=todayCount();
-  app.innerHTML=`<div class="detail-header pray-header"><button class="header-link" data-do="list-back">‹ 이전</button><h1>기도 그룹</h1><button class="header-link end" data-do="new-group">+ 만들기</button></div><button class="today-line" data-do="calendar"><strong>오늘의 기도</strong><span>${today.done} / ${today.total}명 ›</span></button>${orderDraft?orderView():`<button class="btn pray-all" data-do="pray-all">전체 이어서 기도하기</button>${groups.length>1?'<div class="order-line"><span>위에 있는 그룹부터 기도해요</span><button data-do="order">순서 바꾸기</button></div>':''}<div class="live-group-list">${groups.map(g=>`<button class="group-box" data-do="open-group" data-id="${esc(g.id)}"><div class="group-copy"><strong>${esc(g.name)}</strong><small>${g.id===myList()?.id?'나만 보는 리스트':g.leader_id===user.id?'그룹장':'그룹원'}</small></div><span>${completion(g).total?(completion(g).done===completion(g).total?'✓ 기도 완료':`${completion(g).done} / ${completion(g).total}명`):'—'}</span><span>›</span></button>`).join('')||'<p class="hint">아직 그룹이 없어요. 초대받은 링크나 코드는 마이에서 등록할 수 있어요.</p>'}</div>`}`;return}
+  app.innerHTML=`<div class="detail-header pray-header">${backButton('data-do="list-back"')}<h1>기도 그룹</h1><button class="header-link end" data-do="new-group">+ 만들기</button></div><div class="live-group-list">${groups.map(g=>`<div class="group-row"><button class="group-box" data-do="open-group" data-id="${esc(g.id)}"><div class="group-copy"><strong>${esc(g.name)}</strong><small>${g.id===myList()?.id?'나만 보는 리스트':g.leader_id===user.id?'그룹장':'그룹원'}</small></div><span>›</span></button><button class="group-more" data-do="group-more" data-id="${esc(g.id)}" aria-label="${esc(g.name)} 더보기">더보기</button></div>`).join('')||'<p class="hint">아직 그룹이 없어요. 초대받은 링크나 코드는 마이에서 등록할 수 있어요.</p>'}</div>`;return}
  if(page==='groups'&&selected){
  const all=selected===ALL, g=all?null:groups.find(x=>x.id===selected); if(!all&&!g){selected=null;showGroups=true;return render()}
  const card=cards[cardIndex], today=todayCount(), leader=!all&&g.leader_id===user.id, mine=card?.id===user.id;
- app.innerHTML=`<div class="detail-header ${all?'pray-header':''}">${all?'<button class="header-link" data-do="back">‹ 홈</button>':'<button class="header-icon" data-do="back" aria-label="이전 화면으로">‹</button>'}<h1>${all?'중보기도':esc(g.name)}</h1><div class="header-actions">${all?'<button class="link" data-do="show-groups">그룹 보기</button>':''}<button class="header-icon" data-do="menu" aria-label="메뉴" aria-expanded="${menuOpen}">☰</button></div>${menuOpen?`<div class="group-menu">${all||leader?'<button data-do="import">기도 리스트 붙여넣기</button><button data-do="manual-add">기도할 사람 추가</button><button data-do="organize">카드 정리 (묶기·합치기)</button>':''}<button data-do="new">내 기도제목 추가</button>${leader&&g.id!==myList()?.id?'<button data-do="invite">그룹원 초대</button>':''}</div>`:''}</div>
+ app.innerHTML=`<div class="detail-header pray-header">${backButton('data-do="back"')}<h1>${all?'중보기도':esc(g.name)}</h1><div class="header-actions">${all?'<button class="link" data-do="show-groups">그룹 보기</button>':''}<button class="header-icon" data-do="menu" aria-label="메뉴" aria-expanded="${menuOpen}">☰</button></div>${menuOpen?`<div class="group-menu"><button data-do="import">기도 리스트 붙여넣기</button><button data-do="organize">기도 카드 정리</button></div>`:''}</div>
  <div class="card-progress"><button class="today-mini" data-do="calendar" aria-label="오늘의 기도 ${today.done} / ${today.total}명, 기도 달력 보기">오늘의 기도 <b>${today.done} / ${today.total}명</b> ›</button><span>${card?`${cardIndex+1} / ${cards.length}`:''}</span></div>
- ${card?`<article class="person-card pray-card ${cardDone(card)?'prayed':''}" id="personCard"><div class="person-card-head"><div class="avatar">${esc(card.name.slice(0,1))}</div><div><strong>${mine?'나의 기도제목':esc(card.name)}</strong><small class="card-month">${Number(card.month.slice(4))}월 기도제목${all&&!mine&&card.groupIds.some(id=>id!==myList()?.id)?' · '+esc(cardLabel(card)):''}</small></div>${cardDone(card)?'<span class="done-badge">✓ 기도 완료</span>':''}${mine?'<button class="my-settings" data-do="edit-prayers" aria-label="나의 기도제목 수정">수정</button>':canEditCard(card)?'<button class="my-settings" data-do="edit-manual" aria-label="이 카드 수정">수정</button>':!card.manual?'<button class="my-settings" data-do="rename-member" aria-label="이 친구 이름 바꾸기">이름 수정</button>':''}</div>${prayerList(card.prayers)}</article>`:`<section class="card pray-empty"><h2>${all?'기도 리스트를 넣어 보세요':'아직 기도제목이 없어요'}</h2>${all||leader?'<p class="sub">가지고 있는 리스트를 붙여넣으면 사람별 카드로 나눠 드려요.</p><button class="btn" data-do="import">기도 리스트 붙여넣기</button>':''}</section>`}
- <div class="pray-dock">${card?`<div class="card-controls"><button class="btn secondary" data-do="previous" ${cardIndex===0?'disabled':''}>이전</button><button class="btn" data-do="next">${cardIndex===cards.length-1?'기도 마치기':'다음 기도'} →</button></div>`:''}<div class="music-bar ${isYouTube()?'music-title':''}"><button data-do="music" aria-pressed="${music.playing}">${esc(musicLabel())}</button>${isYouTube()?'':`<input id="music-volume" type="range" min="0" max="100" value="${Math.round(music.volume*100)}" aria-label="음악 크기">`}<button data-do="music-pick">음악 바꾸기</button></div></div>`;return}
+ ${card?`<article class="person-card pray-card ${cardDone(card)?'prayed':''}" id="personCard"><div class="person-card-head"><div><strong ${!mine&&!card.manual?'class="joined" title="연결된 친구"':''}>${mine?'나의 기도제목':esc(card.name)}${!mine&&!card.manual?LINKED:''}</strong><div class="card-sub">${all&&!mine&&card.groupIds.some(id=>id!==myList()?.id)?`<span class="card-group">${esc(cardLabel(card))}</span>`:''}<small class="card-month">${Number(card.month.slice(4))}월 기도제목</small>${mine&&oneScope()?scopePill(prayers[0]):''}</div></div>${cardDone(card)?'<span class="done-mark" role="img" aria-label="오늘 기도함">✓</span>':''}${mine?'<button class="my-settings" data-do="edit-prayers" aria-label="나의 기도제목 수정">수정</button>':canEditCard(card)?'<button class="my-settings" data-do="edit-manual" aria-label="이 카드 수정">수정</button>':!card.manual?'<button class="my-settings" data-do="rename-member" aria-label="이 친구 이름 바꾸기">수정</button>':''}</div>${prayerList(card.prayers)}${mine?'':writtenView(card)}</article>`:`<section class="card pray-empty"><h2>${all?'기도 리스트를 넣어 보세요':'아직 기도제목이 없어요'}</h2>${all||leader?'<p class="sub">가지고 있는 리스트를 붙여넣으면 사람별 카드로 나눠 드려요.</p><button class="btn" data-do="import">기도 리스트 붙여넣기</button>':''}</section>`}
+ <div class="pray-dock">${card?`<div class="card-controls"><button class="btn secondary" data-do="previous" ${cardIndex===0?'disabled':''}>이전</button><button class="btn" data-do="next">${cardIndex===cards.length-1?'기도 마치기':'다음 기도'} →</button></div>`:''}<div class="music-bar ${isYouTube()?'music-title':''}"><button data-do="music" aria-pressed="${music.playing}">${esc(musicLabel())}</button><button data-do="music-pick">음악 바꾸기</button></div></div>`;return}
  if(page==='my') app.innerHTML=renderMy();
 }
 async function load(){
  const actor=user.id;
- const [nicks,order,pr,gs,ps,sh,hist] = await Promise.all([client.from('member_nicknames').select('member_id,name').eq('owner_id',user.id),client.from('prayer_group_order').select('group_ids').eq('user_id',user.id).maybeSingle(),client.from('profiles').select('display_name').eq('id',user.id).maybeSingle(),client.from('groups').select('id,name,leader_id').order('name'),client.from('prayers').select('id,owner_id,content,scope,urgent,updated_at,answered').eq('owner_id',user.id).order('urgent',{ascending:false}).order('updated_at',{ascending:false}),client.from('prayer_shares').select('prayer_id,group_id'),client.from('prayer_monthly_history').select('prayer_id,month,content,urgent,scope').eq('owner_id',user.id).order('month',{ascending:false})]);
+ const [linked,nicks,order,pr,gs,ps,sh,hist] = await Promise.all([client.from('member_links').select('manual_id,member_id').eq('owner_id',user.id),client.from('member_nicknames').select('member_id,name').eq('owner_id',user.id),client.from('prayer_group_order').select('group_ids').eq('user_id',user.id).maybeSingle(),client.from('profiles').select('display_name').eq('id',user.id).maybeSingle(),client.from('groups').select('id,name,leader_id').order('name'),client.from('prayers').select('id,owner_id,content,scope,urgent,updated_at,answered,archived_at').eq('owner_id',user.id).order('urgent',{ascending:false}).order('updated_at',{ascending:false}),client.from('prayer_shares').select('prayer_id,group_id'),client.from('prayer_monthly_history').select('prayer_id,month,content,urgent,scope').eq('owner_id',user.id).order('month',{ascending:false})]);
  if(pr.error||gs.error||ps.error||sh.error||hist.error) throw new Error('load failed');
  if(user?.id!==actor)return;
- profile=profileOf(pr.data);nicknames=new Map((nicks.data||[]).map(x=>[x.member_id,x.name]));groups=gs.data;groups=sortGroups(groups,order.data?.group_ids||[],myList()?.id);prayers=ps.data;shares=sh.data;historyRows=hist.data;await loadProgress();
+ profile=profileOf(pr.data);nicknames=new Map((nicks.data||[]).map(x=>[x.member_id,x.name]));links=new Map((linked.data||[]).map(x=>[x.manual_id,x.member_id]));groups=gs.data;savedOrder=order.data?.group_ids||[];groups=sortGroups(groups,savedOrder,myList()?.id);prayers=ps.data.filter(p=>!p.archived_at);archived=ps.data.filter(p=>p.archived_at);shares=sh.data;historyRows=hist.data;await loadProgress();
 }
 async function loadProgress() {
  const [results, stampCount, garden, light, equipment] = await Promise.all([
@@ -259,7 +291,7 @@ async function loadHomes(ids){
 const withNickname=row=>row.is_manual||row.member_id===user.id?row:{...row,own_name:row.member_name,member_name:nicknames.get(row.member_id)||row.member_name};
 function renameMember(card){
  const own=card.prayers[0].own_name;
- modal(`${head('이름 바꾸기')}<form id="nick-form" data-member="${esc(card.id)}"><label class="field" for="nick-name">나에게 보일 이름</label><input class="input" id="nick-name" maxlength="80" value="${esc(card.name)}"><p class="hint">바꾼 이름은 나에게만 보여요. 비우면 친구가 정한 이름(${esc(own)})으로 돌아가요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="close">취소</button><button class="btn">저장</button></div></form>`);
+ modal(`${head('친구 카드 수정')}<form id="nick-form" data-member="${esc(card.id)}"><label class="field" for="nick-name">나에게 보일 이름</label><input class="input" id="nick-name" maxlength="80" value="${esc(card.name)}"><p class="hint">바꾼 이름은 나에게만 보여요. 비우면 친구가 정한 이름(${esc(own)})으로 돌아가요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button class="btn">저장</button></div></form><section class="link-box"><h3>내가 적은 카드</h3>${card.written.map(c=>`<div><strong>${esc(c.name)}</strong>${canEditCard(c)?`<button type="button" data-do="written-edit" data-id="${esc(c.id)}">기도제목 수정</button>`:''}<button type="button" data-do="link-off" data-id="${esc(c.id)}" data-member="${esc(card.id)}">연결 풀기</button></div>`).join('')}<button type="button" class="link-add" data-do="link-pick" data-member="${esc(card.id)}">${LINKED} 내가 적은 카드와 연결</button></section>`);
 }
 async function saveNickname(member,name){
  const card=cards.find(c=>!c.manual&&c.id===member), own=card.prayers[0].own_name, table=client.from('member_nicknames');
@@ -268,19 +300,43 @@ async function saveNickname(member,name){
  if(name&&name!==own)nicknames.set(member,name);else nicknames.delete(member);
  card.name=nicknames.get(member)||own;
 }
+const friendName=id=>cards.find(c=>!c.manual&&c.id===id)?.name||'친구';
+// Cards I wrote that look like this friend's, not linked yet and not judged to be someone else.
+const lookalikes=friend=>allCards.filter(c=>canEditCard(c)&&!links.has(c.id)&&c.name!==NO_NAME&&[friend.name,friend.prayers[0].own_name].some(n=>n&&alike(n,c.name))&&!notSame.includes(pairKey(c.id,friend.id)));
+async function saveLink(manual,member){
+ const table=client.from('member_links');
+ const {error}=await (member?table.upsert({owner_id:user.id,manual_id:manual,member_id:member}):table.delete().eq('owner_id',user.id).eq('manual_id',manual));
+ if(error)throw error;
+ if(member)links.set(manual,member);else links.delete(manual);
+}
+async function afterLink(member,done){
+ await loadCards(selected,'u:'+member);close();
+ if($('#organize-form')){const at=scrollY;showOrganize(done);scrollTo(0,at)}else render();
+}
+function pickLink(member){
+ const friend=cards.find(c=>!c.manual&&c.id===member);if(!friend)return;
+ const near=lookalikes(friend), rest=allCards.filter(c=>canEditCard(c)&&!links.has(c.id)&&c.name!==NO_NAME&&!near.includes(c));
+ modal(`${head('내가 적은 카드와 연결')}<p class="hint">‘${esc(friend.name)}’님을 적어 둔 카드를 골라 주세요.</p><div class="link-list">${[...near,...rest].map(c=>`<button type="button" data-do="link-ask" data-a="${esc(c.id)}" data-b="${esc(member)}"><strong>${esc(c.name)}</strong><small>${esc(c.prayers[0].content)}</small></button>`).join('')||'<p>연결할 카드가 없어요.</p>'}</div>`);
+}
+function askLink(manual,member){
+ const mine=allCards.find(c=>c.manual&&c.id===manual), friend=cards.find(c=>!c.manual&&c.id===member);if(!mine||!friend)return;
+ const box=(title,c)=>`<div class="twin-card"><strong>${esc(c.name)}</strong> <small>${title}</small>${c.prayers.map(p=>`<p>${esc(p.content)}</p>`).join('')}</div>`;
+ modal(`${head('같은 사람인가요?')}${box('가입한 친구',friend)}${box('내가 적은 카드',mine)}<p class="hint">연결하면 나에게 한 장으로 보여요. 기도제목을 볼 수 있는 사람은 그대로이고, 언제든 다시 풀 수 있어요.</p><div class="form-actions"><button type="button" class="btn secondary" data-do="link-no" data-a="${esc(manual)}" data-b="${esc(member)}">다른 사람</button><button type="button" class="btn" data-do="link-yes" data-a="${esc(manual)}" data-b="${esc(member)}">한 장으로 연결</button></div>`);
+}
 async function loadCards(target=selected,keep=null){
  const from=target===ALL?groups:groups.filter(g=>g.id===target);
  const rows=await Promise.all(from.map(async g=>{const {data,error}=await client.rpc('group_prayer_view',{target:g.id});if(error)throw error;return data.map(x=>({...x,group_id:g.id}))}));
- cards=makeCards(rows.flat().map(withNickname),user.id,prayers,monthKey,target===ALL?groupRank(groups,myList()?.id):undefined);
- const homes=await loadHomes(cards.filter(c=>c.manual).map(c=>c.id));for(const c of cards)if(c.manual)c.home=homes.get(c.id);
- const kept=cards.findIndex(c=>c.key===keep), others=cards.filter(c=>c.id!==user.id);
+ allCards=makeCards(rows.flat().filter(r=>!archived.some(p=>p.id===r.prayer_id)).map(withNickname),user.id,prayers,monthKey,target===ALL?cardRank(fullOrder(groups,savedOrder,myList()?.id),myList()?.id):undefined);
+ const homes=await loadHomes(allCards.filter(c=>c.manual).map(c=>c.id));for(const c of allCards)if(c.manual)c.home=homes.get(c.id);
+ cards=linkCards(allCards,links);
+ const kept=cards.findIndex(c=>c.key===keep||c.written?.some(w=>w.key===keep)), others=cards.filter(c=>c.id!==user.id);
  // Resume at the first person not yet prayed for today.
  const resume=others.some(cardDone)?cards.findIndex(c=>c.id!==user.id&&!cardDone(c)):0;
  cardIndex=Math.max(0,kept>=0?kept:resume);
 }
 async function openPrayer(target=ALL,keep=null){
  const ticket=++openTicket;
- page='groups';selected=null;showGroups=false;orderDraft=null;menuOpen=false;render();
+ page='groups';selected=null;showGroups=false;fromOrganize=false;menuOpen=false;render();
  if(music.on&&!music.playing)startMusic().catch(()=>{});
  try{await loadCards(target,keep)}catch{if(ticket===openTicket){if(target===ALL){page='home';stopMusic(true)}else showGroups=true;render();err()}return}
  if(ticket!==openTicket||page!=='groups')return;
@@ -294,49 +350,71 @@ async function ensureMyList(){
 // What was last saved for a row; unchanged rows are skipped so their month and completions stay intact.
 const rowState=r=>JSON.stringify([r.text.replace(/\r\n?/g,'\n').trim(),r.scope,!!r.urgent,r.scope==='groups'?[...r.groups].sort():[]]);
 const savedState=p=>rowState({text:p.content,scope:p.scope,urgent:p.urgent,groups:groups.filter(g=>shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)).map(g=>g.id)});
-function row(p=null){return `<div class="batch-row" data-id="${esc(p?.id||'')}" data-saved="${p?esc(savedState(p)):''}"><div class="batch-main"><textarea class="batch-text" maxlength="4000" aria-label="기도제목" placeholder="기도제목을 입력하세요">${esc(p?.content||'')}</textarea><select class="batch-scope" aria-label="공유 범위"><option value="common" ${p?.scope==='common'?'selected':''}>전체 공개</option><option value="groups" ${p?.scope==='groups'?'selected':''}>그룹 공개</option><option value="private" ${p?.scope==='private'?'selected':''}>비공개</option></select></div><label class="urgent-choice"><input class="batch-urgent" type="checkbox" ${p?.urgent?'checked':''}> 긴급</label><button type="button" class="row-remove" data-do="remove-row">삭제</button><div class="batch-groups" ${p?.scope==='groups'?'':'hidden'}>${groups.map(g=>`<label><input type="checkbox" value="${esc(g.id)}" ${p&&shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)?'checked':''}> ${esc(g.name)}</label>`).join('')}</div></div>`}
+function row(p=null){return `<div class="batch-row" data-id="${esc(p?.id||'')}" data-saved="${p?esc(savedState(p)):''}"><div class="batch-main"><textarea class="batch-text" maxlength="4000" aria-label="기도제목" placeholder="기도제목을 입력하세요">${esc(p?.content||'')}</textarea></div><div class="batch-foot"><select class="batch-scope" aria-label="공유 범위"><option value="common" ${p?.scope==='common'?'selected':''}>전체 공개</option><option value="groups" ${p?.scope==='groups'?'selected':''}>그룹 공개</option><option value="private" ${p?.scope==='private'?'selected':''}>비공개</option></select><label class="urgent-choice"><input class="batch-urgent" type="checkbox" ${p?.urgent?'checked':''}> 긴급</label><button type="button" class="row-remove" data-do="remove-row">삭제</button></div><div class="batch-groups" ${p?.scope==='groups'?'':'hidden'}>${groups.map(g=>`<label><input type="checkbox" value="${esc(g.id)}" ${p&&shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)?'checked':''}> ${esc(g.name)}</label>`).join('')}</div></div>`}
 function addRowAfter(old){old.insertAdjacentHTML('afterend',row());let next=old.nextElementSibling;next.querySelector('.batch-scope').value=old.querySelector('.batch-scope').value;next.querySelector('.batch-groups').hidden=next.querySelector('.batch-scope').value!=='groups';const selected=new Set([...old.querySelectorAll('.batch-groups input:checked')].map(x=>x.value));for(const box of next.querySelectorAll('.batch-groups input'))box.checked=selected.has(box.value);return next}
 function editPrayers(all) {
- menuOpen=false;
+ unsaved=false;menuOpen=false;
  prayerEditor = `<section class="prayer-edit-screen">
-  <h1 tabindex="-1">${all ? '기도제목 수정' : '기도제목 쓰기'}</h1>
+  ${editBar(all ? '나의 기도제목 수정' : '기도제목 쓰기')}
   <form id="prayer-form" data-editor class="card live-prayers">
    <div id="rows">${all && prayers.length ? prayers.map(row).join('') : row()}</div>
    <button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button>
    <p class="hint">전체 공개는 내가 속한 모든 그룹, 그룹 공개는 고른 그룹, 비공개는 나만 볼 수 있어요.</p>
    <p id="form-error" class="app-notice" role="alert"></p>
-   <div class="form-actions"><button class="btn secondary" type="button" data-do="prayer-cancel">취소</button><button class="btn">저장</button></div>
+   <div class="form-actions"><button class="btn">저장</button></div>
   </form>
+  ${all && prayers.length ? `<section class="card rewrite"><strong>기도제목이 바뀌었나요?</strong><p>지금 ${prayers.length}개는 기도 히스토리에 남기고, 빈 화면에서 새로 써요.</p><button type="button" class="btn secondary" data-do="rewrite">처음부터 새로 쓰기</button></section>` : ''}
  </section>`;
  render();
  $('#app h1').focus();
 }
-function openEditor(html){menuOpen=false;prayerEditor=html;render();$('#app h1').focus()}
-function editManual(card){
- openEditor(`<section class="prayer-edit-screen"><h1 tabindex="-1">기도 카드 수정</h1><form id="manualPrayerForm" data-editor data-member="${esc(card.id)}" data-group="${esc(card.home)}" data-name="${esc(card.name)}" data-removed="[]" class="card live-prayers"><label class="field" for="member-name">이름 (비워도 돼요)</label><input class="input" id="member-name" maxlength="80" value="${card.name===NO_NAME?'':esc(card.name)}"><div id="rows">${card.prayers.map(p=>row({id:p.prayer_id,content:p.content,urgent:p.urgent,scope:'common'})).join('')}</div><button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button><p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn secondary" type="button" data-do="prayer-cancel">취소</button><button class="btn">저장</button></div><button type="button" class="link remove-person" data-do="remove-person">이 카드 삭제</button></form></section>`);
+// A new set of topics. The old ones are put away only after every new one is saved.
+function rewritePrayers(){
+ const first=prayers[0];
+ $('#app').innerHTML='';
+ openEditor(`<section class="prayer-edit-screen">${editBar('새 기도제목 쓰기')}<form id="prayer-form" data-editor data-mode="replace" class="card live-prayers"><p class="who-sees">업데이트하면 지금 기도제목 ${prayers.length}개는 기도 히스토리로 옮겨지고, 여기 쓴 것만 보여요.</p><div id="rows">${row()}</div><button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button><p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn">업데이트</button></div></form></section>`);
+ // Start with the visibility used so far, so private topics are not opened up by accident.
+ const el=$('.batch-row'), scope=el.querySelector('.batch-scope');scope.value=first.scope;el.querySelector('.batch-groups').hidden=first.scope!=='groups';
+ for(const box of el.querySelectorAll('.batch-groups input'))box.checked=shares.some(s=>s.prayer_id===first.id&&s.group_id===box.value);
+ scrollTo(0,0);
 }
-const cardLabel=c=>c.groupIds.filter(id=>id!==myList()?.id).map(id=>groups.find(g=>g.id===id)?.name).filter(Boolean).join(', ')||'안 묶은 카드';
+async function putAway(ids){
+ const {data,error}=await client.from('prayers').update({archived_at:new Date().toISOString(),scope:'private'}).in('id',ids).select('id');
+ if(error||data?.length!==ids.length)throw error||new Error('not archived');
+}
+function openEditor(html){unsaved=false;menuOpen=false;prayerEditor=html;render();$('#app h1').focus()}
+function editManual(card){
+ openEditor(`<section class="prayer-edit-screen">${editBar('기도 카드 수정')}<form id="manualPrayerForm" data-editor data-member="${esc(card.id)}" data-group="${esc(card.home)}" data-name="${esc(card.name)}" data-removed="[]" class="card live-prayers"><label class="field" for="member-name">이름 (비워도 돼요)</label><input class="input" id="member-name" maxlength="80" value="${card.name===NO_NAME?'':esc(card.name)}"><div id="rows">${card.prayers.map(p=>row({id:p.prayer_id,content:p.content,urgent:p.urgent,scope:'common'})).join('')}</div><button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button><p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn">저장</button></div><button type="button" class="link remove-person" data-do="remove-person">이 카드 삭제</button></form></section>`);
+}
+const cardLabel=c=>[...new Set([...c.groupIds,...(c.written||[]).flatMap(w=>w.groupIds)])].filter(id=>id!==myList()?.id).map(id=>groups.find(g=>g.id===id)?.name).filter(Boolean).join(', ')||'안 묶은 카드';
 const groupLabel=g=>g?.id===myList()?.id?'내 기도 리스트':g?.name||'';
 const pairKey=(a,b)=>[a,b].sort().join('/');
 let notSame=[];try{notSame=JSON.parse(localStorage.getItem('pfy-not-same'))||[]}catch{}
-const picked=()=>{const ids=[...document.querySelectorAll('.organize-list input:checked')].map(x=>x.value);return cards.filter(c=>c.manual&&ids.includes(c.id))};
+const picked=()=>{const ids=[...document.querySelectorAll('.organize-list input:checked')].map(x=>x.value);return allCards.filter(c=>c.manual&&ids.includes(c.id))};
+// Every edit started in the card list: remember the place, then open the editor from its top.
+function editFromOrganize(open){fromOrganize=true;organizeAt=scrollY;$('#app').innerHTML='';open();scrollTo(0,0)}
+function closeEditor(done=''){
+ unsaved=false;
+ if(fromOrganize){fromOrganize=false;showOrganize(done);scrollTo(0,organizeAt)}else{prayerEditor=null;render()}
+}
 async function openOrganize(){
  if(selected!==ALL)await openPrayer(ALL);
  showOrganize();
 }
 function showOrganize(done=''){
- const own=cards.filter(canEditCard), twins=c=>c.name===NO_NAME?[]:own.filter(x=>x!==c&&x.name!==NO_NAME&&alike(x.name,c.name)&&!notSame.includes(pairKey(x.id,c.id)));
- const row=(c,here)=>`<label><input type="checkbox" value="${esc(c.id)}"><span><strong>${esc(c.name)}</strong><small>${esc(c.prayers[0].content)}${c.prayers.length>1?` 외 ${c.prayers.length-1}개`:''}</small>${also(c,here)}</span></label>${twins(c).map(x=>`<button type="button" class="twin" data-do="twin" data-a="${esc(c.id)}" data-b="${esc(x.id)}">‘${esc(x.name)}’ 카드와 같은 사람인가요? ›</button>`).join('')}`;
+ const own=allCards.filter(canEditCard), twins=c=>c.name===NO_NAME?[]:own.filter(x=>x!==c&&x.name!==NO_NAME&&alike(x.name,c.name)&&!notSame.includes(pairKey(x.id,c.id)));
+ const row=(c,here)=>`<div class="organize-row"><label><input type="checkbox" value="${esc(c.id)}"><span><strong>${esc(c.name)}</strong><small>${esc(c.prayers[0].content)}${c.prayers.length>1?` 외 ${c.prayers.length-1}개`:''}</small>${also(c,here)}${links.has(c.id)&&!cards.includes(c)?`<small class="also">‘${esc(friendName(links.get(c.id)))}’님과 연결됨</small>`:''}</span></label><button type="button" class="organize-edit" data-do="organize-edit" data-id="${esc(c.id)}" aria-label="${esc(c.name)} 카드 수정">수정</button></div>${twins(c).map(x=>`<button type="button" class="twin" data-do="twin" data-a="${esc(c.id)}" data-b="${esc(x.id)}">‘${esc(x.name)}’ 카드와 같은 사람인가요? ›</button>`).join('')}${friends.filter(f=>lookalikes(f).includes(c)).map(f=>`<button type="button" class="twin" data-do="link-ask" data-a="${esc(c.id)}" data-b="${esc(f.id)}">가입한 ‘${esc(f.name)}’님과 같은 사람인가요? ›</button>`).join('')}`, friends=cards.filter(f=>!f.manual&&f.id!==user.id);
  const also=(c,here)=>{const rest=c.groupIds.filter(id=>id!==here&&id!==myList()?.id).map(id=>groups.find(g=>g.id===id)?.name).filter(Boolean);return here&&rest.length?`<small class="also">${esc(rest.join(', '))}에도 있어요</small>`:''};
  // A card sits in the box of every group it belongs to; the private list holds the ones not grouped yet.
  const box=(title,list,cls,here='')=>list.length?`<section class="organize-box ${cls}"><h2>${esc(title)} <small>${list.length}장</small></h2>${list.map(c=>row(c,here)).join('')}</section>`:'';
  const mine=myList()?.id, inGroup=id=>own.filter(c=>c.groupIds.includes(id));
- const boxes=groups.filter(g=>g.id!==mine).map(g=>box(g.name,inGroup(g.id),'grouped',g.id)).join('')+box('아직 안 묶은 카드',own.filter(c=>c.groupIds.every(id=>id===mine)),'loose');
+ const boxes=groups.map(g=>g.id===mine?box('아직 안 묶은 카드',own.filter(c=>c.groupIds.every(id=>id===mine)),'loose'):box(g.name,inGroup(g.id),'grouped',g.id)).join('');
+ const me=`<section class="organize-box me"><div class="organize-row"><span><strong>나의 기도제목</strong><small>${prayers.length?esc(prayers[0].content)+(prayers.length>1?` 외 ${prayers.length-1}개`:''):'아직 없어요. 수정을 눌러 써 보세요.'}</small></span><button type="button" class="organize-edit" data-do="organize-me" aria-label="나의 기도제목 수정">수정</button></div></section>`;
  $('#app').innerHTML='';
- openEditor(`<section class="prayer-edit-screen organize"><header class="organize-head"><div><h1 tabindex="-1">카드 정리</h1><button type="button" data-do="prayer-cancel">닫기</button></div><p class="sub" role="status">${done?esc(done):'정리할 카드를 고르고 아래 버튼을 눌러 주세요.'}</p></header><form id="organize-form" data-editor><div class="organize-list">${boxes||'<p class="hint">정리할 카드가 없어요.</p>'}</div></form><div class="organize-dock"><p>카드를 골라 주세요</p><div><button class="btn" type="button" data-do="organize-group" disabled>그룹으로<br>묶기</button><button class="btn secondary" type="button" data-do="organize-merge" disabled>한 장으로<br>합치기</button><button class="btn secondary" type="button" data-do="organize-split" disabled>카드<br>나누기</button><button class="btn secondary" type="button" data-do="organize-mine" disabled>내 기도<br>제목으로</button></div></div></section>`);
+ openEditor(`<section class="prayer-edit-screen organize">${editBar('기도 카드 정리','',`<p class="sub" role="status">${done?esc(done):'‘수정’을 누르거나, 카드를 고르고 아래 버튼을 눌러 주세요.'}</p>`)}<div class="organize-add"><button type="button" data-do="manual-add">+ 기도할 사람 추가</button>${orderUnits().length>1?'<button type="button" data-do="order">↑↓ 순서 바꾸기</button>':''}</div><form id="organize-form" data-editor><div class="organize-list">${me}${boxes||'<p class="hint">정리할 카드가 없어요.</p>'}</div></form><div class="organize-dock"><p>카드를 골라 주세요</p><div><button class="btn" type="button" data-do="organize-group" disabled>그룹으로<br>묶기</button><button class="btn secondary" type="button" data-do="organize-merge" disabled>한 장으로<br>합치기</button><button class="btn secondary" type="button" data-do="organize-split" disabled>카드<br>나누기</button><button class="btn secondary" type="button" data-do="organize-mine" disabled>내 기도<br>제목으로</button></div></div></section>`);
 }
 function askTwin(a,b){
- const pair=[a,b].map(id=>cards.find(c=>c.id===id));if(!pair.every(Boolean))return;
+ const pair=[a,b].map(id=>allCards.find(c=>c.id===id));if(!pair.every(Boolean))return;
  modal(`${head('같은 사람인가요?')}${pair.map(c=>`<div class="twin-card"><strong>${esc(c.name)}</strong> <small>${esc(cardLabel(c))}</small>${c.prayers.map(p=>`<p>${esc(p.content)}</p>`).join('')}</div>`).join('')}<div class="form-actions"><button type="button" class="btn secondary" data-do="twin-no" data-a="${esc(a)}" data-b="${esc(b)}">다른 사람</button><button type="button" class="btn" data-do="twin-yes" data-a="${esc(a)}" data-b="${esc(b)}">같은 사람 · 합치기</button></div>`);
 }
 function countPicked(){
@@ -345,14 +423,41 @@ function countPicked(){
  $('[data-do=organize-group]').disabled=$('[data-do=organize-mine]').disabled=!n;$('[data-do=organize-merge]').disabled=n<2;$('[data-do=organize-split]').disabled=n!==1||parts(picked()[0]).length<2;
 }
 const parts=card=>pieces(card,isName,NO_NAME);
-function orderView(){
- return `<ol class="order-list">${orderDraft.map((id,i)=>{const g=groups.find(x=>x.id===id), move=(step,label,off)=>`<button data-do="order-move" data-index="${i}" data-step="${step}" aria-label="${esc(g.name)} ${label}" ${off?'disabled':''}>${step<0?'▲':'▼'}</button>`;return `<li><strong>${i+1}. ${esc(g.name)}${id===myList()?.id?' <small>안 묶은 카드</small>':''}</strong>${move(-1,'위로',i===0)}${move(1,'아래로',i===orderDraft.length-1)}</li>`}).join('')}</ol><div class="form-actions"><button class="btn secondary" data-do="order-cancel">취소</button><button class="btn" data-do="order-save">저장</button></div>`;
+const loose=c=>c.manual&&c.groupIds.every(id=>id===myList()?.id);
+// Every group and every card in no group, in the order in which they come up for prayer.
+function orderUnits(){
+ const mine=myList()?.id, order=fullOrder(groups,savedOrder,mine), single=cards.filter(loose);
+ return order.flatMap(id=>id===mine?single.filter(c=>!order.includes(c.id)).map(c=>c.id):groups.some(g=>g.id===id)||single.some(c=>c.id===id)?[id]:[]);
 }
+function showOrder(){
+ const row=id=>{const g=groups.find(x=>x.id===id), c=g?null:cards.find(x=>x.manual&&x.id===id), n=g?cards.filter(x=>x.groupIds.includes(id)&&x.id!==user.id).length:0, name=esc(g?g.name:c.name);
+  return `<li data-id="${esc(id)}" ${g?'class="is-group"':''}><span class="order-grip" aria-hidden="true">≡</span><span class="order-name"><strong>${name}</strong><small>${g?`그룹 · ${n}장`:esc(c.prayers[0].content)}</small></span><button type="button" data-do="order-move" data-step="-1" aria-label="${name} 위로">▲</button><button type="button" data-do="order-move" data-step="1" aria-label="${name} 아래로">▼</button></li>`};
+ openEditor(`<section class="prayer-edit-screen">${editBar('순서 바꾸기','','<p class="sub">위에 있는 것부터 기도해요. ≡를 잡고 끌어도 돼요.</p>')}<ol class="order-list">${orderUnits().map(row).join('')}</ol><div class="organize-dock save-dock"><button class="btn" type="button" data-do="order-save">저장</button></div></section>`);
+ markEnds();
+}
+function markEnds(){document.querySelectorAll('.order-list li').forEach(li=>{li.querySelector('[data-step="-1"]').disabled=!li.previousElementSibling;li.querySelector('[data-step="1"]').disabled=!li.nextElementSibling})}
+// Dragging moves the neighbours past the held row, so the held row never leaves the page and the touch is not lost.
+function dragOrder(e){
+ const li=e.target.closest?.('.order-grip')?.closest('li');if(!li)return;
+ e.preventDefault();unsaved=true;li.classList.add('held');
+ const list=li.parentElement;let y=e.clientY, timer=0;
+ const settle=()=>{
+  const mid=x=>{const r=x.getBoundingClientRect();return r.top+r.height/2};let near;
+  while((near=li.nextElementSibling)&&y>mid(near))list.insertBefore(near,li);
+  while((near=li.previousElementSibling)&&y<mid(near))list.insertBefore(near,li.nextElementSibling);
+ };
+ const roll=()=>{const edge=y<190?-9:y>innerHeight-80?9:0;if(edge){scrollBy(0,edge);settle()}timer=requestAnimationFrame(roll)};
+ const move=ev=>{if(ev.pointerId===e.pointerId){y=ev.clientY;settle()}};
+ const stop=ev=>{if(ev.pointerId!==e.pointerId)return;cancelAnimationFrame(timer);li.classList.remove('held');document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',stop);document.removeEventListener('pointercancel',stop);markEnds()};
+ document.addEventListener('pointermove',move);document.addEventListener('pointerup',stop);document.addEventListener('pointercancel',stop);timer=requestAnimationFrame(roll);
+}
+document.addEventListener('pointerdown',dragOrder);
+document.addEventListener('input',e=>{if(e.target.closest('[data-editor]:not(#organize-form)'))unsaved=true});
 function groupPick(list){
  return groups.filter(g=>g.leader_id===user.id&&g.id!==myList()?.id).map(g=>{const n=list.filter(c=>c.groupIds.includes(g.id)).length, all=n===list.length;return `<label><input type="checkbox" value="${esc(g.id)}" data-was="${all}" ${all?'checked':''}><span>${esc(g.name)}${n&&!all?` <small>${n}장은 이미 있어요</small>`:''}</span></label>`}).join('');
 }
 function askOrganize(kind){
- const list=picked(), names=esc(list.map(c=>c.name).join(', ')), foot=label=>`<p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="close">취소</button><button class="btn">${label}</button></div></form>`;
+ const list=picked(), names=esc(list.map(c=>c.name).join(', ')), foot=label=>`<p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn">${label}</button></div></form>`;
  if(!list.length)return;
  if(kind==='group'){
   const options=groupPick(list);
@@ -366,7 +471,7 @@ function askOrganize(kind){
   const options=groupPick(list);
   modal(`${head('카드 나누기')}<form id="organize-split"><p class="field">새 카드로 뺄 것을 골라 주세요</p><div class="group-pick split-pick">${parts(list[0]).map((x,n)=>`<label><input type="checkbox" value="${n}"><span>${esc(x.text)}</span></label>`).join('')}</div>${options?`<p class="field">새 카드를 넣을 그룹 <small>안 골라도 돼요</small></p><div class="group-pick" id="split-groups">${options}</div>`:''}<label class="field" for="split-name">새 카드 이름 (비워도 돼요)</label><input class="input" id="split-name" maxlength="80">${foot('나누기')}`);
  }
- else modal(`${head('내 기도제목으로 옮기기')}<form id="organize-mine"><p><strong>${names}</strong> 카드의 기도제목 ${missing([],list).length}개를 내 기도제목으로 옮겨요.</p><p class="hint">옮긴 기도제목은 ‘비공개’로 들어가고, 원래 카드는 없어져요.</p>${foot('옮기기')}`);
+ else modal(`${head('내 기도제목으로 옮기기')}<form id="organize-mine"><p><strong>${names}</strong> 카드의 기도제목 ${missing([],list).length}개를 내 기도제목으로 옮겨요.</p><p class="hint">옮긴 기도제목은 ‘비공개’로 들어가고, 원래 카드는 없어져요.</p>${list.length===1&&list[0].name!==NO_NAME&&list[0].name!==profile.display_name?`<label class="rename-too"><input type="checkbox" id="organize-rename" value="${esc(list[0].name)}"><span>내 이름도 ‘${esc(list[0].name)}’${ro(list[0].name)} 수정하기<small>지금 이름: ${esc(profile.display_name)}</small></span></label>`:''}${foot('옮기기')}`);
 }
 async function saveOrganize(kind){
  const list=picked();let done;
@@ -377,17 +482,18 @@ async function saveOrganize(kind){
    if(name&&(name===MY_LIST||groups.some(g=>g.leader_id===user.id&&g.name===name)))throw new Error('이미 있는 이름이에요. 그룹 이름을 확인해 주세요.');
    if(name){await createGroup(client,user.id,name);await load();const made=groups.find(g=>g.leader_id===user.id&&g.name===name)?.id;if(!made)throw new Error('group unavailable');add.push(made)}
    const mine=await ensureMyList(), label=ids=>ids.map(id=>groupLabel(groups.find(g=>g.id===id))).join(', ');
-   for(const card of list)await placeCard(client,card,add,drop,mine);
+   for(const card of list){const friend=links.get(card.id), moved=await placeCard(client,card,add,drop,mine);if(moved&&friend)await saveLink(moved,friend)}
    done=add.length?`${list.length}장을 ‘${label(add)}’에 넣었어요.`:`${list.length}장을 ‘${label(drop)}’에서 뺐어요.`;
   }else if(kind==='organize-merge'){
    const keep=list.find(c=>c.id===$('#organize-keep').value);
-   await mergeCards(client,keep,list.filter(c=>c!==keep),myList()?.id,($('#organize-merge').dataset.shown||'').split(',').filter(Boolean));done=`‘${keep.name}’ 카드 한 장으로 합쳤어요.`;
+   await mergeCards(client,keep,list.filter(c=>c!==keep),myList()?.id,($('#organize-merge').dataset.shown||'').split(',').filter(Boolean));
+   const friend=links.has(keep.id)?null:list.map(c=>links.get(c.id)).find(Boolean);if(friend)await saveLink(keep.id,friend);done=`‘${keep.name}’ 카드 한 장으로 합쳤어요.`;
   }else if(kind==='organize-split'){
    const card=list[0], all=parts(card), taken=[...document.querySelectorAll('.split-pick input:checked')].map(x=>all[Number(x.value)]);
    if(!taken.length||taken.length===all.length)throw new Error('새 카드로 뺄 것과 남길 것이 하나씩은 있어야 해요. 확인해 주세요.');
    const name=$('#split-name').value.trim()||NO_NAME, into=[...document.querySelectorAll('#split-groups input:checked')].map(x=>x.value), mine=await ensureMyList();
    await splitCard(client,card,all,taken,{name,groups:into,mine});done='카드를 둘로 나눴어요.';
-  }else{await takeCards(client,list,prayers,savePrayer);done='내 기도제목으로 옮겼어요.'}
+  }else{const renamed=$('#organize-rename:checked')?.value;await takeCards(client,list,prayers,savePrayer);if(renamed)await saveMyName(renamed);done='내 기도제목으로 옮겼어요.'}
  }catch(error){
   // Some cards may already be done; show what is really stored before the user tries again.
   if(/입력|확인/.test(error.message||''))throw error;
@@ -398,7 +504,7 @@ async function saveOrganize(kind){
 function openImport(){
  const target=groups.some(g=>g.id===selected&&g.leader_id===user.id)?selected:'', list=myList();
  importItems=[];importPast=[];importNext=[];importNow=JSON.stringify(['',[]]);
- openEditor(`<section class="prayer-edit-screen"><header class="organize-head import-head"><div><h1 tabindex="-1">기도 리스트 붙여넣기</h1><button type="button" data-do="import-undo" aria-label="되돌리기" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button type="button" data-do="import-redo" aria-label="다시 돌리기" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button></div></header><form id="import-form" data-editor class="card"><label class="field" for="import-text">이름과 기도제목이 있는 리스트</label><textarea class="input" id="import-text" placeholder="김철수&#10;1. 새 직장에 잘 적응하도록&#10;2. 가족의 건강&#10;&#10;이영희: 시험을 평안히 치르도록"></textarea><label class="field" for="import-target">넣을 곳</label><select class="input" id="import-target"><option value="">내 기도 리스트 (나만 보기)</option>${groups.filter(g=>g.leader_id===user.id&&g.id!==list?.id).map(g=>`<option value="${esc(g.id)}" ${g.id===target?'selected':''}>${esc(g.name)} (그룹원도 함께 봐요)</option>`).join('')}</select><div id="import-preview" aria-live="polite"></div><p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn secondary" type="button" data-do="prayer-cancel">취소</button><button class="btn" id="import-save" disabled>카드 만들기</button></div></form></section>`);
+ openEditor(`<section class="prayer-edit-screen">${editBar('기도 리스트 붙여넣기','<button type="button" data-do="import-undo" aria-label="되돌리기" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button type="button" data-do="import-redo" aria-label="다시 돌리기" disabled><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>')}<form id="import-form" data-editor class="card"><label class="field" for="import-text">이름과 기도제목이 있는 리스트</label><textarea class="input" id="import-text" placeholder="김철수&#10;1. 새 직장에 잘 적응하도록&#10;2. 가족의 건강&#10;&#10;이영희: 시험을 평안히 치르도록"></textarea><label class="field" for="import-target">넣을 곳</label><select class="input" id="import-target"><option value="">내 기도 리스트 (나만 보기)</option>${groups.filter(g=>g.leader_id===user.id&&g.id!==list?.id).map(g=>`<option value="${esc(g.id)}" ${g.id===target?'selected':''}>${esc(g.name)} (그룹원도 함께 봐요)</option>`).join('')}</select><div id="import-preview" aria-live="polite"></div><p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn" id="import-save" disabled>카드 만들기</button></div></form></section>`);
 }
 // Undo and redo for the paste screen. Quick typing in one box counts as one step.
 let importPast=[], importNext=[], importNow='', typed={};
@@ -411,7 +517,7 @@ function showSteps(){$('[data-do=import-undo]').disabled=!importPast.length;$('[
 function stepImport(from,to){
  if(!from.length)return;
  to.push(importNow);importNow=from.pop();typed={};
- const [text,items]=JSON.parse(importNow);$('#import-text').value=text;importItems=items;showImport();showSteps();
+ const [text,items]=JSON.parse(importNow);$('#import-text').value=text;const changed=items.findIndex((x,i)=>JSON.stringify(x)!==JSON.stringify(importItems[i]));importItems=items;showImport(changed);showSteps();
 }
 const fitLine=el=>{el.style.height='auto';el.style.height=el.scrollHeight+'px'};
 // Without its name, a card stays a card of its own.
@@ -420,18 +526,65 @@ function dropLine(i){
  if((item.kind==='name'||item.fresh)&&next&&next.kind!=='name')next.fresh=true;
  item.kind='skip';
 }
-function showImport(){
- const parts=groupCards(importItems), total=parts.filter(c=>c.prayers.length).length;
+// Regrouping can move cards about; the line in use (or the first one in view) stays where it was on the screen.
+function holdPlace(redraw,changed=-1){
+ const rows=[...document.querySelectorAll('.import-line')].map(el=>({item:el.item,index:Number(el.dataset.index),top:el.closest('li').getBoundingClientRect().top,used:el.closest('li').contains(document.activeElement)}));
+ // Undo replaces every line, so it names the line it changed; a removed one is stood in for by the line before it.
+ const near=changed<0?null:rows.filter(r=>r.index<=changed&&r.top>0&&r.top<innerHeight).sort((a,b)=>b.index-a.index)[0];
+ if(near)rows.forEach(r=>r.used=r===near);
+ const at=Math.max(0,rows.some(r=>r.used)?rows.findIndex(r=>r.used):rows.findIndex(r=>r.top>70));
+ const watching=rows.length&&$('#import-preview').getBoundingClientRect().top<70||rows.some(r=>r.used);
+ redraw();
+ if(!watching)return;
+ const now=[...document.querySelectorAll('.import-line')], find=r=>now.find(el=>el.item===r.item)||(rows.some(x=>now.some(el=>el.item===x.item))?null:now.find(el=>Number(el.dataset.index)===r.index));
+ for(const row of [...rows.slice(at),...rows.slice(0,at).reverse()]){
+  const same=find(row);
+  if(same){scrollBy(0,same.closest('li').getBoundingClientRect().top-row.top);break}
+ }
+ const back=near&&now.find(el=>Number(el.dataset.index)===changed)?.closest('li'), box=back?.getBoundingClientRect();
+ if(box&&(box.top<70||box.bottom>innerHeight))back.scrollIntoView({block:'center'});
+}
+const showImport=changed=>holdPlace(drawImport,changed);
+// Topics marked as mine are seen by no one else unless the list goes to a group.
+const mineScope=()=>{const id=$('#import-target').value;return id?{scope:'groups',groups:[id]}:{scope:'private',groups:[]}};
+const looksMine=name=>[profile.display_name,user.user_metadata?.full_name,user.user_metadata?.name].some(own=>own&&alike(own,name));
+function mineBox(card){
+ const row=nameLine(card);if(!row||!card.prayers.length)return '';
+ if(!isMine(card))return looksMine(card.name)&&!row.item.notMine?`<div class="import-mine"><span>내 기도제목인가요?</span><button type="button" data-do="mine-yes" data-index="${row.i}">네</button><button type="button" data-do="mine-no" data-index="${row.i}">아니요</button></div>`:'';
+ const {groups:[id]}=mineScope(), renamed=card.rows.some(x=>x.item.rename);
+ return `<div class="import-mine on"><span><b>내 기도제목으로 가져와요</b><small>${id?`‘${esc(groups.find(g=>g.id===id)?.name||'')}’ 그룹 공개`:'비공개'}${renamed?` · 내 이름도 ‘${esc(card.name)}’`:''}</small></span><button type="button" data-do="mine-off" data-index="${row.i}">취소</button></div>`;
+}
+const ro=word=>{const end=(word.charCodeAt(word.length-1)-0xAC00)%28;return end>0&&end!==8?'으로':'로'};
+function markMine(i,on){
+ const card=groupCards(importItems).find(c=>c.rows.some(x=>x.i===i));if(!card)return;
+ for(const {item} of card.rows)if(item.kind==='name'){item.mine=on;item.notMine=!on;item.rename=false}
+ showImport();remember();
+ if(on&&card.name!==profile.display_name)modal(`${head('이름이 달라요')}<p>리스트의 이름은 <strong>${esc(card.name)}</strong>, 지금 내 이름은 <strong>${esc(profile.display_name)}</strong>이에요.</p><p>내 이름을 ‘${esc(card.name)}’${ro(card.name)} 수정할까요?</p><p class="hint">그룹에서도 수정한 이름으로 보여요. 카드를 만들 때 함께 바뀌어요.</p><div class="form-actions"><button type="button" class="btn secondary" data-do="close">그대로 두기</button><button type="button" class="btn" data-do="mine-rename" data-index="${i}">수정하기</button></div>`);
+}
+async function saveMyName(name){
+ const {error}=await client.from('profiles').upsert({id:user.id,display_name:name});if(error)throw error;
+ profile={display_name:name};
+}
+function drawImport(){
+ const parts=groupCards(importItems), total=parts.filter(c=>c.prayers.length&&!isMine(c)).length, own=parts.filter(isMine).reduce((n,c)=>n+c.prayers.length,0);
  const kind=(item,value,label)=>`<option value="${value}" ${item.kind===value?'selected':''}>${label}</option>`;
  // The menu is a native select laid over the label, so a phone opens its own picker with one tap.
- const line=({item,i},first,bare,solo)=>`<li class="import-${item.kind}"><textarea class="import-line" rows="1" data-index="${i}" maxlength="4000" aria-label="내용 고치기">${esc(item.text)}</textarea><label class="import-kind"><i aria-hidden="true">${{name:'이름',prayer:'기도제목',section:'구분'}[item.kind]||'제외'}</i><select data-index="${i}" aria-label="${esc(item.text)} 바꾸기">${kind(item,'name','이름')}${kind(item,'prayer','기도제목')}${kind(item,'section','구분 제목')}${(item.kind==='name'&&!bare)||(first&&!item.fresh)?'':`<option value="fresh">${item.fresh?'앞 카드에 다시 붙이기':'새 카드로 하기'}</option>`}${item.kind==='name'&&(bare||solo)?`<option value="solo">${solo?'이웃 이름과 다시 묶기':'이 이름만 카드 한 장으로'}</option>`:''}<option value="skip">이 줄 빼기</option></select></label></li>`;
- $('#import-preview').innerHTML=parts.length?`<p class="import-count"><strong>카드 ${total}장</strong>으로 나눴어요</p>${parts.map(c=>`<section class="import-card">${c.name||c.bare&&c.rows.length<2?'':c.bare?'<h3><small>카드 한 장으로 묶여요</small></h3>':`<input class="import-title" data-index="${c.rows[0].i}" maxlength="80" placeholder="이름 없음 (눌러서 넣기)" aria-label="카드 이름">`}<ul>${c.rows.map((x,n)=>line(x,n===0,c.bare,c.solo)).join('')}</ul>${c.solo?`<input class="import-title import-topic" data-index="${c.rows[0].i}" maxlength="4000" placeholder="기도제목 넣기 (비워도 돼요)" aria-label="${esc(c.name)} 기도제목">`:''}</section>`).join('')}`:'';
- document.querySelectorAll('.import-line').forEach(fitLine);
- const save=$('#import-save');save.disabled=!total;save.textContent=total?`카드 ${total}장 만들기`:'카드 만들기';
+ const line=({item,i},first,bare,solo)=>`<li class="import-${item.kind}"><textarea class="import-line" rows="1" data-index="${i}" maxlength="4000" aria-label="내용 고치기">${esc(item.text)}</textarea><label class="import-kind"><i aria-hidden="true">${{name:'이름',prayer:'기도제목',section:'구분'}[item.kind]||'제외'}</i><select data-index="${i}" aria-label="${esc(item.text)} 바꾸기">${kind(item,'name','이름')}${kind(item,'prayer','기도제목')}${kind(item,'section','구분 제목')}${(item.kind==='name'&&!bare)||(first&&!item.fresh)?'':`<option value="fresh">${item.fresh?'앞 카드에 다시 붙이기':'새 카드로 하기'}</option>`}${item.kind==='name'&&(bare||solo)?`<option value="solo">${solo?'이웃 이름과 다시 묶기':'이 이름만 카드 한 장으로'}</option>`:''}${item.kind==='name'&&!bare&&!solo?`<option value="mine">${item.mine?'내 기도제목 아니에요':'내 기도제목이에요'}</option>`:''}<option value="skip">이 줄 빼기</option></select></label></li>`;
+ $('#import-preview').innerHTML=parts.length?`<p class="import-count"><strong>카드 ${total}장</strong>${own?` · 내 기도제목 ${own}개`:'으로 나눴어요'}</p>${parts.map(c=>`<section class="import-card">${c.name||c.bare&&c.rows.length<2?'':c.bare?'<h3><small>카드 한 장으로 묶여요</small></h3>':`<input class="import-title" data-index="${c.rows[0].i}" maxlength="80" placeholder="이름 없음 (눌러서 넣기)" aria-label="카드 이름">`}<ul>${c.rows.map((x,n)=>line(x,n===0,c.bare,c.solo)).join('')}</ul>${c.solo?`<input class="import-title import-topic" data-index="${c.rows[0].i}" maxlength="4000" placeholder="기도제목 넣기 (비워도 돼요)" aria-label="${esc(c.name)} 기도제목">`:''}${mineBox(c)}</section>`).join('')}`:'';
+ document.querySelectorAll('.import-line').forEach(el=>{el.item=importItems[Number(el.dataset.index)];fitLine(el)});
+ const save=$('#import-save');save.disabled=!total&&!own;save.textContent=total?`카드 ${total}장 만들기`:own?'내 기도제목 가져오기':'카드 만들기';
 }
 async function saveImport(){
- const people=groupCards(importItems).filter(c=>c.prayers.length).map(c=>({name:c.name||NO_NAME,prayers:[...new Set(c.prayers)]}));
+ const parts=groupCards(importItems), my=parts.filter(isMine);
+ const people=parts.filter(c=>c.prayers.length&&!isMine(c)).map(c=>({name:c.name||NO_NAME,prayers:[...new Set(c.prayers)]}));
  if(people.some(p=>p.name.length>80||p.prayers.length>50||p.prayers.some(x=>x.length>4000)))throw new Error('이름은 80자, 한 사람의 기도제목은 50개까지예요. 내용을 확인해 주세요.');
+ if(my.some(c=>c.name.length>80||c.prayers.some(x=>x.length>4000)))throw new Error('이름은 80자까지예요. 내용을 확인해 주세요.');
+ if(my.length){
+  const {data:have,error}=await client.from('prayers').select('content').eq('owner_id',user.id).is('archived_at',null);if(error)throw error;
+  const seen=new Set(have.map(p=>p.content.trim()));
+  for(const text of my.flatMap(c=>c.prayers))if(!seen.has(text.trim())){await savePrayer(client,{text,...mineScope()});seen.add(text.trim())}
+  const renamed=my.find(c=>c.rows.some(x=>x.item.rename));if(renamed)await saveMyName(renamed.name);
+ }
  const target=$('#import-target').value||await ensureMyList();
  const {data,error}=await client.rpc('group_prayer_view',{target});if(error)throw error;
  const homes=await loadHomes([...new Set(data.filter(x=>x.is_manual).map(x=>x.member_id))]);
@@ -464,15 +617,30 @@ async function saveManual(f){
  }
  const removed=JSON.parse(f.dataset.removed);
  if(removed.length){const {error}=await client.from('manual_prayers').delete().in('id',removed);if(error)throw error;f.dataset.removed='[]'}
- await loadProgress();await loadCards(selected,'m:'+member);prayerEditor=null;render();
+ await loadProgress();await loadCards(selected,'m:'+member);closeEditor('카드를 수정했어요.');
 }
 async function openCalendar(){const now=new Date(),date=new Date(now.getFullYear(),now.getMonth()+calendarOffset,1),year=date.getFullYear(),month=date.getMonth(),days=new Date(year,month+1,0).getDate(),start=new Date(year,month,1).getDay(),first=`${year}-${String(month+1).padStart(2,'0')}-01`,last=`${year}-${String(month+1).padStart(2,'0')}-${String(days).padStart(2,'0')}`;const {data,error}=await client.from('prayer_day_stamps').select('day').gte('day',first).lte('day',last);if(error)throw error;const marked=new Set(data.map(x=>x.day));let cells=Array(start).fill('<td></td>');for(let d=1;d<=days;d++){let key=`${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;cells.push(`<td>${d}${marked.has(key)?'<br>🌿':''}</td>`)}while(cells.length%7)cells.push('<td></td>');let weeks='';for(let i=0;i<cells.length;i+=7)weeks+=`<tr>${cells.slice(i,i+7).join('')}</tr>`;modal(`${head('기도 달력')}<div class="calendar-heading"><button class="btn secondary small" data-do="calendar-month" data-step="-1">‹</button><h3>${year}년 ${month+1}월</h3><button class="btn secondary small" data-do="calendar-month" data-step="1" ${calendarOffset===0?'disabled':''}>›</button></div><table class="activity-calendar"><thead><tr>${['일','월','화','수','목','금','토'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${weeks}</tbody></table>`)}
-function simpleForm(kind){const isGroup=kind==='group', isName=kind==='name';modal(`${head(isName?'이름 수정':isGroup?'그룹 만들기':'그룹 참여')}<form id="simple-form" data-kind="${kind}"><label class="field" for="value">${isName?'이름':isGroup?'그룹 이름':'초대 코드 또는 링크'}</label><input class="input" id="value" required maxlength="${isName?'80':isGroup?'100':'500'}" value="${isName?esc(profile.display_name):esc(sessionStorage.getItem('pfy-invite')||'')}"><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="close">취소</button><button class="btn">${isGroup?'만들기':isName?'저장':'참여'}</button></div></form>`)}
+function simpleForm(kind){const isGroup=kind==='group', isName=kind==='name';modal(`${head(isName?'이름 수정':isGroup?'그룹 만들기':'그룹 참여')}<form id="simple-form" data-kind="${kind}"><label class="field" for="value">${isName?'이름':isGroup?'그룹 이름':'초대 코드 또는 링크'}</label><input class="input" id="value" required maxlength="${isName?'80':isGroup?'100':'500'}" value="${isName?esc(profile.display_name):esc(sessionStorage.getItem('pfy-invite')||'')}"><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button class="btn">${isGroup?'만들기':isName?'저장':'참여'}</button></div></form>`)}
+function groupMenu(g){
+ const item=(act,label)=>`<button type="button" data-do="${act}" data-id="${esc(g.id)}">${label}<span aria-hidden="true">›</span></button>`;
+ modal(`${head(g.name)}<div class="group-actions">${item('group-people','그룹 리스트 보기')}${canInvite(g)?item('invite','초대하기'):''}${canRename(g)?item('group-rename','이름 바꾸기'):''}</div>${canRename(g)?'':`<p class="hint">${g.name===MY_LIST?'나만 보는 리스트라 초대하거나 이름을 바꿀 수 없어요.':'이름 바꾸기는 그룹장만 할 수 있어요.'}</p>`}`);
+}
+// Everyone in one group: who has joined, and who is still only a card someone wrote.
+async function showPeople(g){
+ const [names,view]=await Promise.all([client.rpc('group_member_names',{target:g.id}),client.rpc('group_prayer_view',{target:g.id})]);
+ if(names.error||view.error)throw names.error||view.error;
+ const joined=names.data.filter(x=>x.member_id!==user.id).map(x=>({id:x.member_id,name:nicknames.get(x.member_id)||x.member_name,linked:true})), ids=new Set(joined.map(x=>x.id));
+ const written=new Map(view.data.filter(x=>x.is_manual&&x.member_name!==NO_NAME&&!ids.has(links.get(x.member_id))).map(x=>[x.member_id,{name:x.member_name,linked:links.has(x.member_id)}]));
+ const all=[...joined,...written.values()], on=all.filter(x=>x.linked), off=all.filter(x=>!x.linked);
+ const part=(title,list,cls,mark)=>list.length?`<h3>${title} <small>${list.length}명</small></h3><ul class="${cls}">${list.map(x=>`<li><span>${esc(x.name)}</span>${mark}</li>`).join('')}</ul>`:'';
+ modal(`${head(g.name)}<div class="people">${part('연결된 친구',on,'on',LINKED)}${part('아직 연결 안 됨',off,'off','<small>연결 안 됨</small>')}${all.length?'':'<p>아직 아무도 없어요.</p>'}</div>${canInvite(g)?`<div class="form-actions"><button class="btn" type="button" data-do="invite" data-id="${esc(g.id)}">초대하기</button></div>`:''}`);
+}
+function askGroupName(g){modal(`${head('그룹 이름 바꾸기')}<form id="group-name-form" data-id="${esc(g.id)}"><label class="field" for="group-name">그룹 이름</label><input class="input" id="group-name" required maxlength="100" value="${esc(g.name)}"><p class="hint">그룹원에게도 바뀐 이름으로 보여요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button class="btn">저장</button></div></form>`)}
 function pickInviteGroup() {
- const choices = groups.filter(group => group.leader_id === user.id && group.id !== myList()?.id);
+ const choices = groups.filter(canInvite);
  modal(`${head('친구 초대')}${choices.length ? `<label class="field" for="invite-group">초대할 그룹</label>
   <select class="input" id="invite-group"><option value="">그룹을 선택하세요</option>${choices.map(group => `<option value="${esc(group.id)}">${esc(group.name)}</option>`).join('')}</select>
-  <div class="form-actions"><button class="btn" data-do="invite" disabled>초대 링크 만들기</button></div><p class="hint" id="invite-error" role="alert"></p>` : '<p>내가 그룹장인 그룹에서 초대 링크를 만들 수 있어요.</p>'}`);
+  <div class="form-actions"><button class="btn" data-do="invite" disabled>초대 링크 만들기</button></div><p class="hint" id="invite-error" role="alert"></p>` : '<p>아직 그룹이 없어요. 그룹을 먼저 만들어 주세요.</p>'}`);
  ($('#invite-group') || $('#modal .close'))?.focus();
 }
 const isIdle=()=>prayerEditor===null&&!selected&&!roomEditing&&!$('#modal').innerHTML;
@@ -490,7 +658,7 @@ async function sessionChanged(session){const nextUser=session?.user||null;
   if(sessionLoading===nextUser.id){user=nextUser;return}
   if(profile){user=nextUser;return refreshQuietly()}
  }
- if(user?.id!==nextUser?.id){close();page='home';mySection='';groupOpenedFromMy=false;showGroups=false;openTicket++;cards=[];importItems=[];roomEditing=false;prayerEditor=null;prayerDays=0;eden=null;seedHistory=null;lightCount=null}user=nextUser;profile=null;selected=null;loadError=false;notice('');if(user){const actor=user.id;sessionLoading=actor;try{await load()}catch{if(user?.id===actor){loadError=true;err()}}finally{if(sessionLoading===actor)sessionLoading=null}if(user?.id!==actor)return}render();if(!user){if(sessionStorage.getItem('pfy-invite'))askLogin();return}
+ if(user?.id!==nextUser?.id){close();page='home';mySection='';groupOpenedFromMy=false;showGroups=false;openTicket++;cards=[];importItems=[];roomEditing=false;prayerEditor=null;fromOrganize=false;prayerDays=0;eden=null;seedHistory=null;lightCount=null}user=nextUser;profile=null;selected=null;loadError=false;notice('');if(user){const actor=user.id;sessionLoading=actor;try{await load()}catch{if(user?.id===actor){loadError=true;err()}}finally{if(sessionLoading===actor)sessionLoading=null}if(user?.id!==actor)return}render();if(!user){if(sessionStorage.getItem('pfy-invite'))askLogin();return}
  if(profile&&!needsName())await afterLogin()}
 // Go on to what the visitor had pressed before signing in.
 async function afterLogin(){
@@ -517,7 +685,7 @@ document.addEventListener('click',async e=>{
   if (target==='decorate' && roomEditing) return;
   roomEditing=target==='decorate';
   page=roomEditing?'home':target;
-  selected=null;menuOpen=false;mySection='';groupOpenedFromMy=false;prayerEditor=null;openTicket++;
+  selected=null;menuOpen=false;mySection='';groupOpenedFromMy=false;prayerEditor=null;fromOrganize=false;openTicket++;
   if(target==='groups'){await openPrayer();return}
   stopMusic(true);
   render();
@@ -537,7 +705,8 @@ document.addEventListener('click',async e=>{
  }
  else if(act==='logout'){const {error}=await client.auth.signOut();if(error)throw error}
  else if(act==='room-cancel'){roomEditing=false;page='my';mySection='';render()}
- else if(act==='prayer-cancel'){prayerEditor=null;render();$('[data-do=edit-prayers], [data-do=new]')?.focus()}
+ else if(act==='prayer-cancel'&&unsaved)modal(`${head('저장하지 않고 나갈까요?')}<p>지금 고친 내용은 저장되지 않아요.</p><div class="form-actions"><button type="button" class="btn secondary" data-do="discard">나가기</button><button type="button" class="btn" data-do="close">계속 쓰기</button></div>`);
+ else if(act==='prayer-cancel'||act==='discard'){close();closeEditor();$('[data-do=edit-prayers], [data-do=new]')?.focus()}
  else if(act==='mine'){page='my';mySection='prayers';render()}else if(act==='new'||act==='edit-prayers')editPrayers(act==='edit-prayers');else if(act==='new-group')simpleForm('group');else if(act==='join')simpleForm('join');else if(act==='edit-profile')simpleForm('name');
  else if(act==='my-section'||act==='my-menu'){mySection=b.dataset.section||'';if(mySection==='seeds')seedHistory=null;render();$('#app h1')?.setAttribute('tabindex','-1');$('#app h1')?.focus();if(mySection==='seeds')await loadSeedHistory()}
  else if(act==='answer'){
@@ -553,15 +722,17 @@ document.addEventListener('click',async e=>{
  }
  else if(act==='seed-history'){seedHistory=null;render();await loadSeedHistory()}
  else if(act==='pick-invite')pickInviteGroup();
+ else if(act==='rewrite'){if([...document.querySelectorAll('.batch-row')].some(x=>{const text=x.querySelector('.batch-text').value.trim();return x.dataset.id?rowState({text,scope:x.querySelector('.batch-scope').value,urgent:x.querySelector('.batch-urgent').checked,groups:[...x.querySelectorAll('.batch-groups input:checked')].map(y=>y.value)})!==x.dataset.saved:text}))$('#form-error').textContent='고친 내용을 먼저 저장해 주세요.';else rewritePrayers()}
  else if(act==='add-row')addRowAfter($('#rows').lastElementChild).querySelector('.batch-text').focus();
+ else if(act==='group-more'){const g=groups.find(x=>x.id===b.dataset.id);if(g)groupMenu(g)}
+ else if(act==='group-people'){const g=groups.find(x=>x.id===b.dataset.id);if(g){b.disabled=true;await showPeople(g)}}
+ else if(act==='group-rename'){const g=groups.find(x=>x.id===b.dataset.id);if(g&&canRename(g))askGroupName(g)}
  else if(act==='open-group'){groupOpenedFromMy=page==='my';await openPrayer(b.dataset.id)}
- else if(act==='pray-all')await openPrayer();
  else if(act==='import-undo')stepImport(importPast,importNext);
  else if(act==='import-redo')stepImport(importNext,importPast);
- else if(act==='order'){orderDraft=groups.map(g=>g.id);render()}
- else if(act==='order-cancel'){orderDraft=null;render()}
- else if(act==='order-move'){const i=Number(b.dataset.index),j=i+Number(b.dataset.step);[orderDraft[i],orderDraft[j]]=[orderDraft[j],orderDraft[i]];render();const same=$(`[data-do=order-move][data-index="${j}"][data-step="${b.dataset.step}"]`);(same?.disabled?$(`[data-do=order-move][data-index="${j}"]:not(:disabled)`):same)?.focus()}
- else if(act==='order-save'){b.disabled=true;const {error}=await client.from('prayer_group_order').upsert({user_id:user.id,group_ids:orderDraft});if(error){b.disabled=false;throw error}groups=sortGroups(groups,orderDraft,myList()?.id);orderDraft=null;render()}
+ else if(act==='order')editFromOrganize(showOrder);
+ else if(act==='order-move'){const li=b.closest('li'), up=b.dataset.step==='-1', near=up?li.previousElementSibling:li.nextElementSibling;if(near){unsaved=true;li.parentElement.insertBefore(near,up?li.nextElementSibling:li);markEnds();(b.disabled?li.querySelector('button:not(:disabled)'):b)?.focus();li.scrollIntoView({block:'nearest'})}}
+ else if(act==='order-save'){b.disabled=true;const ids=[...document.querySelectorAll('.order-list li')].map(li=>li.dataset.id), mine=myList()?.id, order=mine?[...ids.slice(0,499),mine]:ids;const {error}=await client.from('prayer_group_order').upsert({user_id:user.id,group_ids:order});if(error){b.disabled=false;throw error}savedOrder=order;groups=sortGroups(groups,savedOrder,mine);await loadCards(selected,cards[cardIndex]?.key);closeEditor('순서를 바꿨어요. 위에 있는 것부터 기도해요.')}
  else if(act==='list-back')await openPrayer(ALL,listKey);
  else if(act==='show-groups'){listKey=cards[cardIndex]?.key;selected=null;showGroups=true;menuOpen=false;render()}
  else if(act==='import')openImport();
@@ -573,9 +744,9 @@ document.addEventListener('click',async e=>{
  else if(act==='text-size'){if(menuOpen){menuOpen=false;render()}pickTextSize()}
  else if(act==='text-size-set'){setTextSize(b.dataset.size);pickTextSize()}
  else if(act==='edit-manual'){const card=cards[cardIndex];if(card&&canEditCard(card))editManual(card)}
- else if(act==='remove-row'){const old=b.closest('.batch-row'),f=b.closest('form');if(old.dataset.id)f.dataset.removed=JSON.stringify([...JSON.parse(f.dataset.removed),old.dataset.id]);if($('#rows').children.length===1)addRowAfter(old);old.remove()}
+ else if(act==='remove-row'){unsaved=true;const old=b.closest('.batch-row'),f=b.closest('form');if(old.dataset.id)f.dataset.removed=JSON.stringify([...JSON.parse(f.dataset.removed),old.dataset.id]);if($('#rows').children.length===1)addRowAfter(old);old.remove()}
  else if(act==='remove-person')modal(`${head('카드 삭제')}<p><strong>${esc($('#manualPrayerForm').dataset.name)}</strong> 카드와 그 안의 기도제목을 모두 삭제할까요? 되돌릴 수 없어요.</p><div class="form-actions"><button class="btn secondary" data-do="close">취소</button><button class="btn" data-do="remove-person-yes">삭제</button></div>`);
- else if(act==='remove-person-yes'){b.disabled=true;const {data,error}=await client.from('manual_members').delete().eq('id',$('#manualPrayerForm').dataset.member).select('id');if(error||!data?.length)throw error||new Error('not deleted');close();prayerEditor=null;await loadProgress();const at=cardIndex;await loadCards();cardIndex=Math.min(at,Math.max(0,cards.length-1));render()}
+ else if(act==='remove-person-yes'){b.disabled=true;const {data,error}=await client.from('manual_members').delete().eq('id',$('#manualPrayerForm').dataset.member).select('id');if(error||!data?.length)throw error||new Error('not deleted');close();await loadProgress();const at=cardIndex;await loadCards();cardIndex=Math.min(at,Math.max(0,cards.length-1));closeEditor('카드를 삭제했어요.')}
  else if(act==='music-pick')pickMusic();
  else if(act==='music-default'){setLink('');close();render();await startMusic()}
  else if(act==='music'){if(music.playing)stopMusic();else await startMusic();render()}
@@ -583,8 +754,8 @@ document.addEventListener('click',async e=>{
  else if(act==='menu'){menuOpen=!menuOpen;render()}
  else if(act==='invite'){
   const picker=$('#invite-group');
-  const groupId=picker?.value ?? selected;
-  const group=groups.find(group=>group.id===groupId&&group.leader_id===user.id);
+  const groupId=b.dataset.id ?? picker?.value ?? selected;
+  const group=groups.find(group=>group.id===groupId&&canInvite(group));
   if(!group)return;
   b.disabled=true;
   if(picker){picker.disabled=true;$('#invite-error').textContent=''}
@@ -603,7 +774,7 @@ document.addEventListener('click',async e=>{
   const url=new URL(location.pathname,location.origin);
   url.searchParams.set('invite',invitation.token);
   const canShare=typeof navigator.share==='function';
-  modal(`${head('그룹 초대')}<p><strong>${esc(group.name)}</strong> · 7일 동안 유효</p><label class="field" for="invite-code">초대 코드</label><input id="invite-code" class="input invite-code" readonly value="${esc(invitation.code)}"><div class="form-actions"><button class="btn secondary" type="button" data-do="copy-code">코드 복사</button></div><label class="field" for="invite-link">초대 링크</label><input id="invite-link" class="input invite-field" readonly value="${esc(url.href)}"><div class="form-actions">${canShare?'<button class="btn" type="button" data-do="share-invite">공유하기</button>':''}<button class="btn secondary" type="button" data-do="copy">링크 복사</button></div><p class="hint" id="invite-status" role="status"></p>`);
+  modal(`${head('그룹 초대')}<p><strong>${esc(group.name)}</strong> · 7일 동안 유효</p><p class="hint">들어온 사람은 이 그룹에 공개된 기도제목을 볼 수 있어요.</p><label class="field" for="invite-code">초대 코드</label><input id="invite-code" class="input invite-code" readonly value="${esc(invitation.code)}"><div class="form-actions"><button class="btn secondary" type="button" data-do="copy-code">코드 복사</button></div><label class="field" for="invite-link">초대 링크</label><input id="invite-link" class="input invite-field" readonly value="${esc(url.href)}"><div class="form-actions">${canShare?'<button class="btn" type="button" data-do="share-invite">공유하기</button>':''}<button class="btn secondary" type="button" data-do="copy">링크 복사</button></div><p class="hint" id="invite-status" role="status"></p>`);
  }
  else if(act==='share-invite'){
   b.disabled=true;
@@ -614,8 +785,18 @@ document.addEventListener('click',async e=>{
    if(error.name!=='AbortError') status.textContent='공유 창을 열지 못했어요. 링크를 복사해 카카오톡에서 보내세요.';
   }finally{b.disabled=false}
  }
+ else if(act==='mine-yes'||act==='mine-no'||act==='mine-off')markMine(Number(b.dataset.index),act==='mine-yes');
+ else if(act==='mine-rename'){const own=groupCards(importItems).find(c=>c.rows.some(x=>x.i===Number(b.dataset.index)));importItems.forEach(x=>x.rename=false);own.rows.filter(x=>x.item.kind==='name').forEach(x=>x.item.rename=true);close();showImport();remember()}
+ else if(act==='link-pick'){const member=b.dataset.member;if(selected!==ALL)await openPrayer(ALL,'u:'+member);pickLink(member)}
+ else if(act==='link-ask')askLink(b.dataset.a,b.dataset.b);
+ else if(act==='link-yes'){b.disabled=true;await saveLink(b.dataset.a,b.dataset.b);await afterLink(b.dataset.b,'한 장으로 연결했어요.')}
+ else if(act==='link-no'){notSame.push(pairKey(b.dataset.a,b.dataset.b));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}await afterLink(b.dataset.b,'다른 사람으로 표시했어요.')}
+ else if(act==='link-off'){b.disabled=true;await saveLink(b.dataset.id,null);await afterLink(b.dataset.member,'연결을 풀었어요.')}
+ else if(act==='written-edit'){const card=allCards.find(c=>c.manual&&c.id===b.dataset.id);if(card&&canEditCard(card)){close();editManual(card)}}
  else if(act==='rename-member')renameMember(cards[cardIndex]);
- else if(act==='manual-add'){menuOpen=false;render();modal(`${head('기도할 사람 추가')}<form id="manual-form"><label class="field" for="manual-name">이름 (비워도 돼요)</label><input class="input" id="manual-name" maxlength="80"><label class="field" for="manual-prayers">기도제목</label><textarea class="input" id="manual-prayers" required placeholder="한 줄에 하나씩 입력하거나 붙여넣기"></textarea><div class="form-actions"><button type="button" class="btn secondary" data-do="close">취소</button><button class="btn">저장</button></div></form>`)}
+ else if(act==='organize-edit'){const card=allCards.find(c=>c.manual&&c.id===b.dataset.id);if(card&&canEditCard(card))editFromOrganize(()=>editManual(card))}
+ else if(act==='organize-me')editFromOrganize(()=>editPrayers(true));
+ else if(act==='manual-add'){organizeAt=scrollY;menuOpen=false;render();modal(`${head('기도할 사람 추가')}<form id="manual-form"><label class="field" for="manual-name">이름 (비워도 돼요)</label><input class="input" id="manual-name" maxlength="80"><label class="field" for="manual-prayers">기도제목</label><textarea class="input" id="manual-prayers" required placeholder="한 줄에 하나씩 입력하거나 붙여넣기"></textarea><div class="form-actions"><button class="btn">저장</button></div></form>`)}
  else if(act==='copy'||act==='copy-code'){
   const field=$(act==='copy-code'?'.invite-code':'.invite-field');
   try{
@@ -628,14 +809,14 @@ document.addEventListener('click',async e=>{
  }
  else if(act==='calendar'){calendarOffset=0;await openCalendar()}
  else if(act==='calendar-month'){calendarOffset=Math.min(0,calendarOffset+Number(b.dataset.step));await openCalendar()}
- else if(act==='previous'&&cardIndex>0){cardIndex--;render()}
- else if(act==='next'){const card=cards[cardIndex], again=!card||card.id===user.id||cardDone(card);b.disabled=true;if(card&&(card.manual||card.id!==user.id)){for(const target of cardGroups(card)){const {error}=await client.rpc('complete_prayer_card',{target,person:card.id,manual:card.manual});if(error)throw error}await loadProgress()}const step=nextCard(again);if(step>=0){cardIndex=step;render()}else if(selected===ALL){render();const left=todayCount();modal(`${head('기도를 마쳤어요')}<p>${left.total===left.done?`오늘 ${left.total}명을 위해 모두 기도했어요.`:`아직 기도하지 않은 사람이 ${left.total-left.done}명 있어요.`}</p><div class="form-actions"><button class="btn secondary" data-do="calendar">기도 달력</button><button class="btn" data-do="pray-home">홈으로</button></div>`)}else{render();const next=groups[groups.findIndex(g=>g.id===selected)+1];modal(`${head('이 그룹의 기도가 끝났어요')}<p>${next?'다음 그룹으로 넘어갈까요?':'그룹 목록으로 돌아갈까요?'}</p><div class="form-actions"><button class="btn secondary" data-do="close">여기서 마치기</button><button class="btn" data-do="${next?'next-group':'finish'}">${next?'다음 그룹':'그룹 목록'}</button></div>`)}}
+ else if(act==='previous'&&cardIndex>0){cardIndex--;render();scrollTo(0,0)}
+ else if(act==='next'){const card=cards[cardIndex], again=!card||card.id===user.id||cardDone(card);b.disabled=true;if(card&&(card.manual||card.id!==user.id)){for(const one of [card,...(card.written||[])])for(const target of cardGroups(one)){const {error}=await client.rpc('complete_prayer_card',{target,person:one.id,manual:one.manual});if(error)throw error}await loadProgress()}const step=nextCard(again);if(step>=0){cardIndex=step;render();scrollTo(0,0)}else if(selected===ALL){render();const left=todayCount();modal(`${head('기도를 마쳤어요')}<p>${left.total===left.done?`오늘 ${left.total}명을 위해 모두 기도했어요.`:`아직 기도하지 않은 사람이 ${left.total-left.done}명 있어요.`}</p><div class="form-actions"><button class="btn secondary" data-do="calendar">기도 달력</button><button class="btn" data-do="pray-home">홈으로</button></div>`)}else{render();const next=groups[groups.findIndex(g=>g.id===selected)+1];modal(`${head('이 그룹의 기도가 끝났어요')}<p>${next?'다음 그룹으로 넘어갈까요?':'그룹 목록으로 돌아갈까요?'}</p><div class="form-actions"><button class="btn secondary" data-do="close">여기서 마치기</button><button class="btn" data-do="${next?'next-group':'finish'}">${next?'다음 그룹':'그룹 목록'}</button></div>`)}}
  else if(act==='pray-home'){close();selected=null;page='home';stopMusic(true);render()}
  else if(act==='next-group'){const next=groups[groups.findIndex(g=>g.id===selected)+1];close();if(next)await openPrayer(next.id)}
  else if(act==='finish'){close();selected=null;showGroups=true;render()}
  }catch{b.disabled=false;err()}
 });
-document.addEventListener('change',e=>{if(e.target.closest('.organize-list')){document.querySelectorAll('.organize-list input').forEach(x=>{if(x.value===e.target.value)x.checked=e.target.checked});countPicked()}if(e.target.matches('.batch-scope'))e.target.closest('.batch-row').querySelector('.batch-groups').hidden=e.target.value!=='groups';if(e.target.id==='invite-group')$('#modal [data-do=invite]').disabled=!e.target.value});
+document.addEventListener('change',e=>{if(e.target.closest('.organize-list')){document.querySelectorAll('.organize-list input').forEach(x=>{if(x.value===e.target.value)x.checked=e.target.checked});countPicked()}if(e.target.matches('.batch-scope'))e.target.closest('.batch-row').querySelector('.batch-groups').hidden=e.target.value!=='groups';if(e.target.id==='import-target')showImport();if(e.target.id==='invite-group')$('#modal [data-do=invite]').disabled=!e.target.value});
 document.addEventListener('submit',async e=>{
  e.preventDefault();let f=e.target,button=f.querySelector('button:not([type=button])');if(button)button.disabled=true;notice('');
  try{
@@ -647,8 +828,13 @@ document.addEventListener('submit',async e=>{
   const name=$('#value').value.trim();if(!name)throw new Error('이름을 입력해 주세요.');const {error}=await client.from('profiles').upsert({id:user.id,display_name:name});if(error)throw error;profile={display_name:name};close();render();if(sessionStorage.getItem('pfy-invite'))simpleForm('join');
  }else if(f.id==='simple-form'&&f.dataset.kind==='group'){await createGroup(client,user.id,$('#value').value);await load();close();render()}
  else if(f.id==='simple-form'&&f.dataset.kind==='join'){let value=$('#value').value.trim();try{value=new URL(value).searchParams.get('invite')||value}catch{}await joinGroup(client,value);sessionStorage.removeItem('pfy-invite');await load();close();await openPrayer()}
+ else if(f.id==='group-name-form'){
+  const id=f.dataset.id, name=$('#group-name').value.trim();
+  if(name===MY_LIST||groups.some(g=>g.id!==id&&g.leader_id===user.id&&g.name===name))throw new Error('이미 있는 이름이에요. 그룹 이름을 확인해 주세요.');
+  await renameGroup(client,id,name);const g=groups.find(x=>x.id===id);if(g)g.name=name;close();render();
+ }
  else if(f.id==='nick-form'){await saveNickname(f.dataset.member,$('#nick-name').value.trim());close();render()}
- else if(f.id==='manual-form'){let lines=$('#manual-prayers').value.split(/\r?\n/).map(x=>x.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);if(!lines.length)throw new Error('기도제목을 입력해 주세요.');const target=selected===ALL?await ensureMyList():selected;const {data:added,error}=await client.rpc('add_manual_member',{target,member_name:$('#manual-name').value.trim()||NO_NAME,prayer_lines:lines});if(error)throw error;await loadProgress();await loadCards(selected,'m:'+added);close();menuOpen=false;render()}
+ else if(f.id==='manual-form'){let lines=$('#manual-prayers').value.split(/\r?\n/).map(x=>x.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);if(!lines.length)throw new Error('기도제목을 입력해 주세요.');const target=selected===ALL?await ensureMyList():selected;const {data:added,error}=await client.rpc('add_manual_member',{target,member_name:$('#manual-name').value.trim()||NO_NAME,prayer_lines:lines});if(error)throw error;await loadProgress();await loadCards(selected,'m:'+added);close();menuOpen=false;if($('#organize-form')){showOrganize('카드를 추가했어요.');scrollTo(0,organizeAt)}else render()}
  else if(f.id==='music-form'){const link=$('#music-link').value.trim();if(!parseLink(link))throw new Error('유튜브 링크를 확인해 주세요.');setLink(link);close();render();await startMusic()}
  else if(f.id==='import-form')await saveImport();
  else if(/^organize-(group|merge|split|mine)$/.test(f.id))await saveOrganize(f.id);
@@ -658,7 +844,8 @@ document.addEventListener('submit',async e=>{
   if(!rows.some(r=>r.text))throw new Error('기도제목을 입력해 주세요.');
   if(rows.some(r=>r.id&&!r.text)||rows.some(r=>r.text&&r.scope==='groups'&&!r.groups.length))throw new Error('기도제목과 공유할 그룹을 확인해 주세요.');
   for(const r of rows){if(!r.text)continue;const state=rowState(r);if(r.id&&r.el.dataset.saved===state)continue;r.el.dataset.id=await savePrayer(client,{...r,groups:r.scope==='groups'?r.groups:[]});r.el.dataset.saved=state}
-  await load();if(selected)await loadCards(selected,cards[cardIndex]?.key);prayerEditor=null;render();
+  const replace=f.dataset.mode==='replace';if(replace&&prayers.length)await putAway(prayers.map(p=>p.id));
+  await load();if(selected)await loadCards(selected,cards[cardIndex]?.key);closeEditor(replace?'새 기도제목으로 업데이트했어요.':'내 기도제목을 저장했어요.');
  }
  }catch(error){const message=error.message?.includes('확인')||error.message?.includes('입력')?error.message:'저장하지 못했어요. 다시 시도해 주세요.';const formError=f.querySelector('#form-error');if(formError)formError.textContent=message;else notice(message)}finally{if(button)button.disabled=false}
 });
@@ -672,8 +859,8 @@ document.addEventListener('change',e=>{
  if(e.target.matches('.import-topic')){if(value){importItems.splice(i+1,0,{kind:'prayer',text:value});showImport();remember()}}
  else if(e.target.matches('.import-title')&&value){importItems[i].fresh=false;importItems.splice(i,0,{kind:'name',text:value});showImport();remember()}
 });
-document.addEventListener('change',e=>{const menu=e.target.closest?.('.import-kind select');if(!menu)return;const i=Number(menu.dataset.index),item=importItems[i];if(menu.value==='fresh')item.fresh=!item.fresh;else if(menu.value==='solo')item.solo=!item.solo;else if(menu.value==='skip')dropLine(i);else item.kind=menu.value;showImport();remember();$(`.import-kind select[data-index="${i}"]`)?.focus({preventScroll:true})});
-document.addEventListener('input',e=>{if(e.target.id==='import-text'){importItems=parseList(e.target.value);showImport();remember('text')}if(e.target.id==='music-volume')setVolume(e.target.value/100)});
+document.addEventListener('change',e=>{const menu=e.target.closest?.('.import-kind select');if(!menu)return;const i=Number(menu.dataset.index),item=importItems[i];if(menu.value==='mine'){markMine(i,!item.mine);return}if(menu.value==='fresh')item.fresh=!item.fresh;else if(menu.value==='solo')item.solo=!item.solo;else if(menu.value==='skip')dropLine(i);else item.kind=menu.value;showImport();remember();$(`.import-kind select[data-index="${i}"]`)?.focus({preventScroll:true})});
+document.addEventListener('input',e=>{if(e.target.id==='import-text'){importItems=parseList(e.target.value);showImport();remember('text')}});
 let start=null;document.addEventListener('touchstart',e=>{if(e.target.closest('#personCard'))start=[e.changedTouches[0].clientX,e.changedTouches[0].clientY]},{passive:true});document.addEventListener('touchend',e=>{if(!start)return;let dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.3)document.querySelector(dx<0?'[data-do=next]':'[data-do=previous]')?.click()},{passive:true});
 
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'&&e.target.matches('.batch-text')&&!e.shiftKey){e.preventDefault();if(e.target.value.trim())addRowAfter(e.target.closest('.batch-row')).querySelector('.batch-text').focus()}});

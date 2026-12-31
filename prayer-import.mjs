@@ -94,6 +94,9 @@ export function groupCards(items) {
  });
  return cards;
 }
+// The name line of a card with topics of its own; such a card can be marked as the user's own.
+export const nameLine=card=>card.name&&!card.solo?card.rows.find(x=>x.item.kind==='name'):undefined;
+export const isMine=card=>!!nameLine(card)&&card.rows.some(x=>x.item.kind==='name'&&x.item.mine);
 // '[가족] 건강하도록' is shown under a '가족' heading.
 export function splitSection(content) {
  const m=String(content).match(/^\[([^\]\n]{1,20})\]\s*([\s\S]+)$/);
