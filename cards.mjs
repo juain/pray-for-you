@@ -18,7 +18,10 @@ export function makeCards(rows, myId, myPrayers, monthKey, rank=()=>0) {
  return cards;
 }
 // A card I wrote and the same person's own card are shown as one. Nothing stored is mixed: my card only sits inside the friend's.
-export function linkCards(cards, links) {
+export function linkCards(cards, links, me) {
+ // Without a topic of my own I have no card yet; one is needed to hold the card that is me.
+ const mine=me&&!cards.some(c=>!c.manual&&c.id===me.id)&&cards.find(c=>c.manual&&links.get(c.id)===me.id);
+ if(mine)cards=[{key:'u:'+me.id,id:me.id,name:me.name,manual:false,groupIds:[],prayers:[],month:mine.month,since:mine.since},...cards];
  const friends=new Map(cards.filter(c=>!c.manual).map(c=>[c.id,Object.assign(c,{written:[]})]));
  return cards.filter(c=>{const friend=c.manual&&friends.get(links.get(c.id));if(friend)friend.written.push(c);return !friend});
 }

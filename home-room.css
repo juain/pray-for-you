@@ -338,3 +338,81 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .group-detail .pray-card.card-top{margin:0;padding-bottom:0;border-bottom:0;border-radius:17px 17px 0 0}
 .group-detail .pray-card.card-body{display:flow-root;margin-top:-1px;padding-top:1px;border-top:0;border-radius:0 0 17px 17px}
 @media(max-height:480px){.pray-top{position:static}}
+/* 메인으로 가는 버튼 */
+.home-link{display:inline-flex;align-items:center;justify-content:center;justify-self:start;gap:5px;min-height:36px;padding:0 11px 0 9px;border:1px solid #c9d6c8;border-radius:12px;background:#fff;font-size:13px}
+.home-link:active{background:#e6efe4}
+/* 누가 볼 수 있나요 */
+.viewers{margin:18px 0 4px}
+.viewers h2{margin:0 0 8px;font-size:15px}
+.viewers fieldset{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;padding:0;border:0;min-width:0}
+.viewers legend{margin-bottom:6px;padding:0;color:#526f5c;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.viewers label{position:relative;flex:1;min-width:120px}
+.viewers input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:pointer}
+.viewers span{display:grid;place-items:center;min-height:46px;border:1px solid #c9d6c8;border-radius:12px;background:#fff;color:#436553;font-size:15px;font-weight:600}
+.viewers input:checked+span{border-color:#3f6b54;background:#e6efe4;color:#274736;box-shadow:inset 0 0 0 1px #3f6b54}
+.viewers input:focus-visible+span{outline:3px solid #a7c5a9;outline-offset:2px}
+.link-list em{margin-left:6px;padding:3px 8px;border-radius:8px;background:#f7e9df;color:#8d5b41;font-size:12px;font-style:normal;font-weight:600}
+.row-from{display:block;margin:0 0 6px 26px;color:#8d5b41;font-size:12.5px;font-weight:600}
+.row-drop{flex:none;width:34px;height:34px;margin-top:4px;padding:0;border:1px solid #c9d6c8;border-radius:10px;background:#fff;color:#526f5c;font-size:18px;line-height:1}
+#manualPrayerForm .row-drop{display:none}
+.modal .link-list{margin-top:12px}
+.more-links{display:flex;margin:14px auto 0}
+.more{margin-top:16px;border-top:1px solid var(--line)}
+.more summary{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;color:#436553;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more summary:after{content:'';width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.more[open] summary:after{transform:translateY(2px) rotate(225deg)}
+.link-box.first{margin-top:0;padding-top:0;border-top:0}
+.link-box strong small{display:block;margin-top:2px;color:#71827a;font-size:12.5px;font-weight:500}
+.link-box>div .take{flex-basis:100%;margin:0 0 10px}
+/* 처음 보는 사람에게 보여 주는 사용법 세 장 */
+.guide{text-align:center}
+.guide-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.guide-top span{display:flex;gap:7px}
+.guide-top i{width:8px;height:8px;border-radius:50%;background:#d5dfd4}
+.guide-top i.on{width:22px;border-radius:5px;background:#3f6b54}
+.guide h2{margin:18px 0 6px;font-size:23px;outline:0}
+.guide>p{margin:0;min-height:28px;color:#45594e;font-size:clamp(12.5px,calc(6vw - 6.8px),16.3px);letter-spacing:-.025em;text-wrap:balance;line-height:1.6;word-break:keep-all}
+.guide>p b{color:#2f6b4b}
+.guide-foot{display:flex;gap:10px;margin-top:18px}
+.guide-foot .btn{flex:2;min-height:50px}
+.guide-foot .secondary{flex:1}
+.guide-art{display:flex;flex-direction:column;align-items:center;justify-content:center;height:318px;padding:14px;border-radius:18px;background:linear-gradient(#f3f4ea,#e3ebd9);font-size:13.5px;text-align:left}
+.g-card{padding:11px 13px;border:1px solid #e1e8de;border-radius:13px;background:#fff;box-shadow:0 5px 16px #3c553b14}
+.g-card b{display:block;color:#253630;font-size:14px;word-break:keep-all}
+.g-card p{display:flex;gap:7px;margin:7px 0 0;padding-top:7px;border-top:1px solid #edf0eb;line-height:1.45;word-break:keep-all}
+.g-card i{color:#859c8a;font-style:normal}
+.g-card small,.g-share small{color:#62756a;font-size:12px}
+.g-card em{padding:2px 7px;border-radius:7px;background:#3f8a5c;color:#fff;font-size:11px;font-style:normal}
+.g-arrow{margin:7px 0;color:#3f8a5c;font-size:20px;font-weight:700;line-height:1}
+.g-share{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;width:100%;max-width:340px}
+.g-share small{display:block;margin:0 0 6px 2px}
+.g-link{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#3f8a5c;color:#fff}
+@media(max-height:620px){.guide-art{height:270px}.guide-art>*{zoom:.84}}
+.g-screen{width:min(100%,264px);padding:12px 13px 13px;border:1px solid #d5dfd0;border-radius:20px;background:#f8f8f3;box-shadow:0 10px 26px #3c553b24}
+.g-bar,.g-count{display:flex;align-items:center;justify-content:space-between;color:#526f5c;font-size:12.5px}
+.g-bar{padding-bottom:9px;border-bottom:1px solid #e3e8df}
+.g-bar b{color:#253630;font-size:15.5px}
+.g-count{margin:9px 2px 7px;font-weight:600}
+.g-screen .g-card{padding:13px 14px 15px;font-size:14.5px}
+.g-screen .g-card b{font-size:17px}
+.g-dock{display:flex;gap:7px;margin-top:12px;font-weight:700;text-align:center}
+.g-dock span{flex:1;padding:12px 0;border:1px solid #dfe5dc;border-radius:11px;background:#fff;color:#8a9a8f}
+.g-dock .g-next{position:relative;flex:2.3;border-color:#3b5a4b;background:#3b5a4b;color:#fff;font-size:15px}
+.g-next:after{content:'';position:absolute;inset:-5px;border:2.5px solid #e0a63c;border-radius:15px;animation:g-tap 1.6s ease-in-out infinite}
+@keyframes g-tap{50%{opacity:.25;transform:scale(1.03)}}
+@media(prefers-reduced-motion:reduce){.g-next:after{animation:none}}
+.g-paste{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:100%;max-width:310px;padding:11px 14px;border:1.5px dashed #94ae95;border-radius:12px;background:#fffefa;color:#45594e;font-size:14.5px;line-height:1.6}
+.g-two{display:grid;grid-template-columns:1fr 1fr;gap:9px;width:100%;max-width:310px}
+.g-two .g-card{font-size:14.5px}
+.g-two .g-card b{font-size:16px}
+.link-list .likely{border:2px solid #3f8a5c;background:#f2f8f1}
+.link-list .likely em{background:#3f8a5c;color:#fff}
+/* 그룹에 처음 들어온 사람에게 묻는 전체 화면 */
+.ask-me{padding:0;background:#f7f6f0;align-items:flex-start;overflow:auto}
+.ask-me .modal{max-height:none;min-height:100%;overflow:visible;padding:max(56px,9vh) 22px 28px;border-radius:0;background:none;box-shadow:none}
+.ask-me .ask-hello{margin:0 0 6px;color:#3f8a5c;font-size:16px;font-weight:700;text-align:center}
+.ask-me h2{margin:0 0 8px;font-size:26px;text-align:center}
+.ask-me h2+p{margin:0 0 20px;color:#62756a;text-align:center}
+.ask-me .link-list button{background:#fff}
+.ask-me .link-list .likely{background:#f0f8ef}

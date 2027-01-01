@@ -17,6 +17,7 @@ export async function joinGroup(client, code) {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
   const { data, error } = await client.rpc(uuid ? 'join_group' : 'join_group_by_code', uuid ? { invite: value } : { code: value });
   if (error || !data) throw new Error('참여하지 못했어요. 초대 코드와 유효기간을 확인해 주세요.', { cause: error });
+  return data;
 }
 export async function inviteGroup(client, id) {
   const { data, error } = await client.rpc('create_short_group_invite', { target: id });
