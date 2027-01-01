@@ -340,7 +340,7 @@ function askWhichIsMe(id){
  const g=groups.find(x=>x.id===id);if(!g||g.leader_id===user.id||selected!==id)return;
  const likely=maybeMe(), rest=allCards.filter(c=>claimable(c)&&c.name!==NO_NAME&&!canEditCard(c)&&!likely.includes(c)), list=[...likely,...rest];
  if(!list.length)return;
- modal(`<p class="ask-hello">${esc(profile.display_name)}님, 반가워요</p><h2>이 중에 내가 있나요?</h2><p>${esc(g.name)}에 적혀 있는 이름이에요.</p><div class="link-list pick-one">${list.map(c=>nameChoice({id:c.id,name:c.name,text:c.prayers[0].content,likely:likely.includes(c)})).join('')}<label><input type="radio" name="which" value=""><span><strong>여기 없어요</strong></span></label></div><p class="hint">내 이름을 고르면 나와 연결돼요. 그룹장도 알 수 있어요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn" id="which-next" data-do="close" disabled>다음</button></div>`);
+ modal(`<p class="ask-hello">${esc(profile.display_name)}님, 반가워요</p><h2>이 중에 내가 있나요?</h2><p>${esc(g.name)}에 적혀 있는 이름이에요.</p><div class="link-list pick-one">${list.map(c=>nameChoice({id:c.id,name:c.name,texts:c.prayers.map(p=>p.content),likely:likely.includes(c)})).join('')}<label><input type="radio" name="which" value=""><span><strong>여기 없어요</strong></span></label></div><p class="hint">내 이름을 고르면 나와 연결돼요. 그룹장도 알 수 있어요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn" id="which-next" data-do="close" disabled>다음</button></div>`);
  $('#modal .modal-back').classList.add('ask-me');askedAt=Date.now();
 }
 // The leader linked a written card with me: asked as soon as the app opens, over whichever screen is there.
@@ -381,27 +381,31 @@ async function showMyLinks(){
  modal(`${head('연결된 카드')}<div class="my-links">${rows.map(x=>x.id?`<div><p><b>${esc(profile.display_name)}</b>${LINKED}<span>${esc(x.group)} (${esc(x.name)})</span></p><button type="button" data-do="claim-off" data-id="${esc(x.id)}">연결 풀기</button></div>`:`<div><p class="off"><span>${esc(x.group)}</span><small>연결 안 됨</small></p><button type="button" data-do="my-link-pick" data-id="${esc(x.to)}">연결하기</button></div>`).join('')||'<p class="hint">연결할 카드가 없어요.</p>'}</div>`);
 }
 async function pickMyCard(group){
- const list=await withEveryCard(()=>{const here=c=>c.groupIds.includes(group)||c.mineIn.includes(group), likely=maybeMe().filter(here);return [...likely,...allCards.filter(c=>claimable(c)&&c.name!==NO_NAME&&here(c)&&!likely.includes(c)&&group!==myList()?.id)].map(c=>({id:c.id,name:c.name,text:c.prayers[0].content,likely:likely.includes(c)}))});
+ const list=await withEveryCard(()=>{const here=c=>c.groupIds.includes(group)||c.mineIn.includes(group), likely=maybeMe().filter(here);return [...likely,...allCards.filter(c=>claimable(c)&&c.name!==NO_NAME&&here(c)&&!likely.includes(c)&&group!==myList()?.id)].map(c=>({id:c.id,name:c.name,texts:c.prayers.map(p=>p.content),likely:likely.includes(c)}))});
  modal(`${head('어느 카드가 나인가요?')}<div class="link-list pick-one">${list.map(nameChoice).join('')}</div><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn" id="which-next" data-do="close" disabled>연결하기</button></div>`);
 }
-const nameChoice=c=>`<label ${c.likely?'class="likely"':''}><input type="radio" name="which" value="${esc(c.id)}"><span><strong>${esc(c.name)}${c.likely?` <em>${esc(profile.display_name)}님인가요?</em>`:''}</strong>${c.text?`<small>${esc(c.text)}</small>`:''}</span></label>`;
+const nameChoice=c=>`<label ${c.likely?'class="likely"':''}><input type="radio" name="which" value="${esc(c.id)}"><span><strong>${esc(c.name)}${c.likely?` <em>${esc(profile.display_name)}님인가요?</em>`:''}</strong>${c.texts.map(t=>`<small>${esc(t)}</small>`).join('')}</span></label>`;
 // Linked means brought: the topics written for me become mine at once. Unlinked means none of them is left in my list.
 let broughtFrom=new Map();
-async function bring(extra){
- for(const p of extra)broughtFrom.set(await savePrayer(client,{text:p.content,scope:p.scope,urgent:p.urgent,groups:p.pick}),p.from);
+const sumOf=t=>{let h=5381;for(const c of t.trim())h=(h*33^c.codePointAt(0))>>>0;return h};
+const sources=()=>{try{return JSON.parse(localStorage.getItem('pfy-from-'+user.id))||{}}catch{return {}}};
+function noteSource(id,card,text){try{localStorage.setItem('pfy-from-'+user.id,JSON.stringify({...sources(),[id]:[card,sumOf(text)]}))}catch{}}
+async function bring(extra,card){
+ for(const p of extra){const id=await savePrayer(client,{text:p.content,scope:p.scope,urgent:p.urgent,groups:p.pick});broughtFrom.set(id,p.from);noteSource(id,card,p.content)}
  if(extra.length){await load();if(selected)await loadCards(selected,openCard()||cards[cardIndex]?.key)}
 }
 async function bringIntoForm(id){
- const have=new Set(prayers.map(p=>p.id));await bring(await withEveryCard(()=>writtenForMe(id)));
+ const have=new Set(prayers.map(p=>p.id));await bring(await withEveryCard(()=>writtenForMe(id)),id);
  close();const add=prayers.filter(p=>!have.has(p.id));if(!add.length)return;
  const rows=$('#rows');for(const x of [...rows.children])if(!x.dataset.id&&!rowText(x))x.remove();
  rows.insertAdjacentHTML('beforeend',add.map(p=>row(p)).join(''));
  rows.children[rows.children.length-add.length].scrollIntoView({block:'center'});
 }
-// Mine that came from this card and were not changed since: the same words, shown only where the card is.
+// Mine that came from this card and I did not change since, even if the card itself was changed; shown only where the card is.
 function broughtBy(card){
  const where=new Set([...card.sharedWith,...card.mineIn]), to=p=>shares.filter(x=>x.prayer_id===p.id), only=p=>p.scope==='groups'?to(p).length>0&&to(p).every(x=>where.has(x.group_id)):!card.sharedWith.length&&p.scope==='private';
- return prayers.filter(p=>only(p)&&card.prayers.some(x=>x.content.trim()===p.content.trim())).map(p=>p.id);
+ const from=sources(), came=p=>from[p.id]?.[0]===card.id&&from[p.id][1]===sumOf(p.content);
+ return prayers.filter(p=>only(p)&&(came(p)||card.prayers.some(x=>x.content.trim()===p.content.trim()))).map(p=>p.id);
 }
 async function askUnlink(id){
  const x=await withEveryCard(()=>{const c=allCards.find(c=>c.manual&&c.id===id);return c&&{name:c.name,ids:broughtBy(c)}});if(!x)return showMyLinks();
@@ -980,7 +984,7 @@ document.addEventListener('click',async e=>{
  else if(act==='claim-ask')askClaim(b.dataset.id);
  else if(act==='claim-no'){notSame.push(pairKey(b.dataset.id,user.id));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}close();render()}
  else if(act==='offer-no'){b.disabled=true;const {error}=await client.rpc('decline_card',{manual:b.dataset.id});if(error)throw error;offers.delete(b.dataset.id);notSame.push(pairKey(b.dataset.id,user.id));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}close();await askOffer()}
- else if(act==='claim-yes'){b.disabled=true;if(b.dataset.group&&selected!==b.dataset.group)await openPrayer(b.dataset.group);const {data,error}=await client.rpc('claim_card',{manual:b.dataset.id});if(error)throw error;if(data==='ok'&&$('#prayer-form')){await refreshClaims();await bringIntoForm(b.dataset.id)}else if(data==='ok'){await afterClaim('u:'+user.id);const extra=writtenForMe(b.dataset.id);if(extra.length){await bring(extra);editPrayers(true);scrollTo(0,0)}}else{b.disabled=false;$('#form-error').textContent=data==='taken'?'다른 분이 이미 본인으로 연결한 카드예요.':'이 그룹에서는 이미 다른 카드가 나로 연결돼 있어요.'}}
+ else if(act==='claim-yes'){b.disabled=true;if(b.dataset.group&&selected!==b.dataset.group)await openPrayer(b.dataset.group);const {data,error}=await client.rpc('claim_card',{manual:b.dataset.id});if(error)throw error;if(data==='ok'&&$('#prayer-form')){await refreshClaims();await bringIntoForm(b.dataset.id)}else if(data==='ok'){await afterClaim('u:'+user.id);const extra=writtenForMe(b.dataset.id);if(extra.length){await bring(extra,b.dataset.id);editPrayers(true);scrollTo(0,0)}}else{b.disabled=false;$('#form-error').textContent=data==='taken'?'다른 분이 이미 본인으로 연결한 카드예요.':'이 그룹에서는 이미 다른 카드가 나로 연결돼 있어요.'}}
  else if(act==='guide-go')turnGuide(Number(b.dataset.step));
  else if(act==='guide-skip'){markGuideSeen();askLogin()}
  else if(act==='my-links'){b.disabled=true;try{await showMyLinks()}finally{b.disabled=false}}
