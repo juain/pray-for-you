@@ -9,9 +9,11 @@ export async function moveCard(client,card,target,links=[]){
  if(card.home===target)return;
  const id=need(await client.from('manual_members').insert({group_id:target,name:card.name}).select('id'))[0].id;
  try{
-  need(await client.from('manual_prayers').insert(card.prayers.map(p=>({group_id:target,member_id:id,content:p.content,urgent:!!p.urgent,updated_at:p.updated_at}))).select('id'));
+  const rows=need(await client.from('manual_prayers').insert(card.prayers.map(p=>({group_id:target,member_id:id,content:p.content,urgent:!!p.urgent,updated_at:p.updated_at}))).select('id,content'));
   await link(client,id,links);
   await removeCard(client,card.id);
+  // Which copy took the place of which topic, for an edit that is still to be saved.
+  const left=[...rows];card.copied=new Map(card.prayers.map(p=>{const at=left.findIndex(x=>x.content===p.content);return [p.prayer_id,at<0?null:left.splice(at,1)[0].id]}));
  }catch(error){await client.from('manual_members').delete().eq('id',id).select('id');throw error}
  return id;
 }

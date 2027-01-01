@@ -356,7 +356,6 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .row-drop{flex:none;width:34px;height:34px;margin-top:4px;padding:0;border:1px solid #c9d6c8;border-radius:10px;background:#fff;color:#526f5c;font-size:18px;line-height:1}
 #manualPrayerForm .row-drop{display:none}
 .modal .link-list{margin-top:12px}
-.more-links{display:flex;margin:14px auto 0}
 .more{margin-top:16px;border-top:1px solid var(--line)}
 .more summary{min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;color:#436553;font-size:14px;font-weight:600;cursor:pointer;list-style:none}
 .more summary::-webkit-details-marker{display:none}
@@ -364,7 +363,6 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .more[open] summary:after{transform:translateY(2px) rotate(225deg)}
 .link-box.first{margin-top:0;padding-top:0;border-top:0}
 .link-box strong small{display:block;margin-top:2px;color:#71827a;font-size:12.5px;font-weight:500}
-.link-box>div .take{flex-basis:100%;margin:0 0 10px}
 /* 처음 보는 사람에게 보여 주는 사용법 세 장 */
 .guide{text-align:center}
 .guide-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
@@ -416,3 +414,27 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .ask-me h2+p{margin:0 0 20px;color:#62756a;text-align:center}
 .ask-me .link-list button{background:#fff}
 .ask-me .link-list .likely{background:#f0f8ef}
+.pick-one label{display:flex;align-items:center;gap:13px;padding:13px 15px;border:1px solid #dfe5dc;border-radius:13px;background:#fff;cursor:pointer}
+.pick-one label.likely{border:1px solid #b9d3bd;background:#fff}
+.pick-one label:has(:checked){border-color:#3f8a5c;background:#f0f8ef;box-shadow:0 0 0 1px #3f8a5c}
+.pick-one label:has(:focus-visible){outline:3px solid #b9d3bd}
+.pick-one input{flex:none;width:21px;height:21px;margin:0;accent-color:#3b5a4b}
+.pick-one span{min-width:0}
+.pick-one strong,.pick-one small{display:block}
+.pick-one small{margin-top:3px;color:#62756a}
+.ask-me .form-actions .btn{width:100%;min-height:52px}
+.ask-me .form-actions .btn:disabled,#which-next:disabled{background:#d9e0d8;color:#7f9084;opacity:1}
+.ask-me .form-actions{position:sticky;bottom:0;margin-top:6px;padding:12px 0 16px;background:#f7f6f0}
+/* 화면이 바뀔 때 제목으로 초점만 옮긴다. 누를 수 있는 것이 아니라서 테두리는 없다. */
+#app h1[tabindex="-1"]:focus,#app h1[tabindex="-1"]:focus-visible{outline:0!important}
+.my-links>div{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
+.my-links>div:first-child{border-top:0;padding-top:0}
+.my-links>div p{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;margin:0;font-size:16px;overflow-wrap:anywhere}
+.my-links svg{flex:none;padding:4px;width:25px;height:25px;border-radius:50%;background:#3f8a5c;color:#fff}
+.my-links .off{color:#62756a}
+.my-links small{font-size:12.5px;color:#8a9a8f}
+.my-links button{flex:none;min-height:42px;padding:0 13px;border:1px solid #c9d6c8;border-radius:11px;background:#fff;color:#35584a;font-size:14px;font-weight:600}
+.edit-side .header-icon{margin-left:auto}
+#prayer-form>.batch-add,#manualPrayerForm>.batch-add{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:14px 0 12px}
+.edit-side .header-icon{font-size:23px}
+.must-head{margin:0 0 16px;font-size:20px}

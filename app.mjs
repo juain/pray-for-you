@@ -10,7 +10,7 @@ import { parseList, groupCards, splitSection, NO_NAME, isName, nameLine, isMine 
 import { guidePage, guideSeen, markGuideSeen, PAGES } from './guide.mjs?v=3';
 import { music, startMusic, stopMusic, setLink, parseLink, isYouTube } from './prayer-music.mjs?v=no-volume-1';
 import {profileOf} from './profile.mjs?v=3';
-import { placeCard, mergeCards, takeCards, missing, alike, pieces, splitCard, widerAudience, sameAudience } from './card-organize.mjs?v=5';
+import { placeCard, mergeCards, takeCards, missing, alike, pieces, splitCard, widerAudience, sameAudience } from './card-organize.mjs?v=6';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -265,7 +265,7 @@ function render(){
  // Everything above the first topic stays in place; only the topics scroll.
  app.innerHTML=`<div class="pray-top"><div class="detail-header pray-header">${(all?homeButton:backButton)('data-do="back"')}<h1>${all?'중보기도':esc(g.name)}</h1><div class="header-actions"><button class="link" data-do="calendar">기도 달력</button><button class="header-icon" data-do="menu" aria-label="메뉴" aria-expanded="${menuOpen}">☰</button></div>${menuOpen?`<div class="group-menu"><button data-do="import">기도 리스트 붙여넣기</button>${all?'<button data-do="show-groups">기도 그룹 보기</button>':'<button data-do="manual-add">기도할 사람 추가</button>'}<button data-do="organize">기도 카드 정리</button></div>`:''}</div>
  <div class="card-progress"><span class="today-mini">오늘의 기도</span>${card?`<b class="today-mini">${cardIndex+1} / ${cards.length}명</b>`:''}</div>
- ${card?`<div class="person-card pray-card card-top"><div class="person-card-head"><div><strong ${!mine&&!card.manual?'class="joined" title="연결된 친구"':''}>${mine?'나의 기도제목':esc(card.name)}${!mine&&!card.manual?LINKED:''}</strong><div class="card-sub">${all&&!mine&&(card.mineIn?.length||card.groupIds.some(id=>id!==myList()?.id))?`<span class="card-group">${esc(cardLabel(card))}</span>`:''}<small class="card-month">${Number(card.month.slice(4))}월 기도제목</small>${mine&&oneScope()?scopePill(prayers[0]):''}${!all&&card.mineIn?.includes(g.id)?ONLY_ME:''}</div></div>${cardDone(card)?'<span class="done-mark" role="img" aria-label="오늘 기도함" title="오늘 기도함"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span>':''}${mine?'<button class="my-settings" data-do="edit-prayers" aria-label="나의 기도제목 수정">수정</button>':canEditCard(card)?'<button class="my-settings" data-do="edit-manual" aria-label="이 카드 수정">수정</button>':'<button class="my-settings" data-do="rename-member" aria-label="이름 바꾸기">수정</button>'}</div></div>`:''}</div>
+ ${card?`<div class="person-card pray-card card-top"><div class="person-card-head"><div><strong ${!mine&&!card.manual?'class="joined" title="연결된 친구"':''}>${mine?'나의 기도제목':esc(card.name)}${!mine&&!card.manual?LINKED:''}</strong><div class="card-sub">${all&&!mine&&(card.mineIn?.length||card.groupIds.some(id=>id!==myList()?.id))?`<span class="card-group">${esc(cardLabel(card))}</span>`:''}<small class="card-month">${Number(card.month.slice(4))}월 기도제목</small>${mine&&oneScope()?scopePill(prayers[0]):''}${!all&&card.mineIn?.includes(g.id)?card.sharedWith.length?`<span class="scope-pill groups">${SCOPE_ICONS.groups}${esc(groupNames(card.sharedWith))}에서 함께 봐요</span>`:ONLY_ME:''}</div></div>${cardDone(card)?'<span class="done-mark" role="img" aria-label="오늘 기도함" title="오늘 기도함"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5.5 12.5 4.3 4.3 8.7-9.3"/></svg></span>':''}${mine?'<button class="my-settings" data-do="edit-prayers" aria-label="나의 기도제목 수정">수정</button>':canEditCard(card)?'<button class="my-settings" data-do="edit-manual" aria-label="이 카드 수정">수정</button>':'<button class="my-settings" data-do="rename-member" aria-label="이름 바꾸기">수정</button>'}</div></div>`:''}</div>
  ${card?`<article class="person-card pray-card card-body ${cardDone(card)?'prayed':''}" id="personCard">${prayerList(mine&&!card.prayers.length?missing([],card.written||[]):card.prayers)}${writtenView(card)}</article>`:`<section class="card pray-empty"><h2>${all?'기도 리스트를 넣어 보세요':'아직 기도제목이 없어요'}</h2>${all||leader?'<p class="sub">가지고 있는 리스트를 붙여넣으면 사람별 카드로 나눠 드려요.</p><button class="btn" data-do="import">기도 리스트 붙여넣기</button>':''}</section>`}
  <div class="pray-dock">${card?`<div class="card-controls"><button class="btn secondary" data-do="previous" ${cardIndex===0?'disabled':''}>이전</button><button class="btn" data-do="next">${cardIndex===cards.length-1?'기도 마치기':'다음 기도'} →</button></div>`:''}<div class="music-bar ${isYouTube()?'music-title':''}"><button data-do="music" aria-pressed="${music.playing}" aria-label="${musicHint()}">${musicLabel()}</button><button data-do="music-pick">음악 바꾸기</button></div></div>`;return}
  if(page==='my') app.innerHTML=renderMy();
@@ -340,7 +340,7 @@ function askWhichIsMe(id){
  const g=groups.find(x=>x.id===id);if(!g||g.leader_id===user.id||selected!==id)return;
  const likely=maybeMe(), rest=allCards.filter(c=>claimable(c)&&c.name!==NO_NAME&&!canEditCard(c)&&!likely.includes(c)), list=[...likely,...rest];
  if(!list.length)return;
- modal(`<p class="ask-hello">${esc(profile.display_name)}님, 반가워요</p><h2>이 중에 내가 있나요?</h2><p>${esc(g.name)}에 적혀 있는 이름이에요.</p><div class="link-list">${list.map(c=>`<button type="button" ${likely.includes(c)?'class="likely" ':''}data-do="claim-yes" data-id="${esc(c.id)}"><strong>${esc(c.name)}${likely.includes(c)?` <em>${esc(profile.display_name)}님인가요?</em>`:''}</strong><small>${esc(c.prayers[0].content)}</small></button>`).join('')}</div><p class="hint">내 이름을 누르면 나와 연결돼요. 그룹장도 알 수 있어요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="close">여기 없어요</button></div>`);
+ modal(`<p class="ask-hello">${esc(profile.display_name)}님, 반가워요</p><h2>이 중에 내가 있나요?</h2><p>${esc(g.name)}에 적혀 있는 이름이에요.</p><div class="link-list pick-one">${list.map(c=>nameChoice({id:c.id,name:c.name,text:c.prayers[0].content,likely:likely.includes(c)})).join('')}<label><input type="radio" name="which" value=""><span><strong>여기 없어요</strong></span></label></div><p class="hint">내 이름을 고르면 나와 연결돼요. 그룹장도 알 수 있어요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn" id="which-next" data-do="close" disabled>다음</button></div>`);
  $('#modal .modal-back').classList.add('ask-me');askedAt=Date.now();
 }
 // The leader linked a written card with me: asked as soon as the app opens, over whichever screen is there.
@@ -350,7 +350,8 @@ async function askOffer(){
  const lines=error?[]:data.filter(x=>x.is_manual&&x.member_id===o.manual_id);
  if(!lines.length||user?.id!==actor||$('#modal').innerHTML||prayerEditor!==null)return;
  const name=lines[0].member_name, where=groups.find(g=>g.id===o.group_id)?.name||'';
- modal(`${head('같은 사람인가요?')}<p>그룹장이 <b>‘${esc(name)}’</b> 카드를 <b>${esc(profile.display_name)}</b>님으로 연결했어요.</p><div class="twin-card"><strong>${esc(name)}</strong> <small>${esc(where)}</small>${lines.map(p=>`<p>${esc(p.content)}</p>`).join('')}</div><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="offer-no" data-id="${esc(o.manual_id)}">아니에요</button><button type="button" class="btn" data-do="claim-yes" data-id="${esc(o.manual_id)}" data-group="${esc(o.group_id)}">네, 연결할게요</button></div>`);
+ modal(`<h2 class="must-head">같은 사람인가요?</h2><p>그룹장이 <b>‘${esc(name)}’</b> 카드를 <b>${esc(profile.display_name)}</b>님으로 연결했어요.</p><div class="twin-card"><strong>${esc(name)}</strong> <small>${esc(where)}</small>${lines.map(p=>`<p>${esc(p.content)}</p>`).join('')}</div><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="offer-no" data-id="${esc(o.manual_id)}">아니에요</button><button type="button" class="btn" data-do="claim-yes" data-id="${esc(o.manual_id)}" data-group="${esc(o.group_id)}">네, 연결할게요</button></div>`);
+ $('#modal .modal-back').classList.add('must'); // One of the two answers, so no × and no closing from outside.
 }
 async function offerCard(manual,member){
  const {error}=await client.rpc('offer_card',{manual,member});if(error)throw error;
@@ -369,27 +370,56 @@ async function withEveryCard(read){
  try{await loadCards(ALL);return read()}finally{[allCards,cards,cardIndex]=was}
 }
 const openCard=()=>allCards.find(c=>c.id===user.id)?'u:'+user.id:null;
+// One line for each group: who I am there, and the one thing that can be done about it.
 async function showMyLinks(){
- const {linked,can}=await withEveryCard(()=>({linked:allCards.filter(c=>claims.get(c.id)?.mine).map(c=>({id:c.id,name:c.name,where:cardLabel(c),more:writtenForMe(c.id).length})),can:allCards.some(c=>claimable(c)&&c.name!==NO_NAME)}));
- modal(`${head('더보기')}<section class="link-box first"><h3>나와 연결한 카드</h3>${linked.map(c=>`<div><strong>${esc(c.name)}<small>${esc(c.where)}</small></strong><button type="button" data-do="claim-off" data-id="${esc(c.id)}">연결 풀기</button>${c.more?`<button type="button" class="take" data-do="claim-take" data-id="${esc(c.id)}">적혀 있는 기도제목 ${c.more}개 가져오기</button>`:''}</div>`).join('')||'<p class="hint">아직 없어요. 그룹에 내 이름으로 적힌 카드가 있으면 연결해 주세요.</p>'}${can?`<button type="button" class="link-add" data-do="my-link-pick">${LINKED} 연결하기</button>`:''}</section>`);
+ const list=myList()?.id, groupOf=c=>[...c.sharedWith,...c.mineIn][0]||list;
+ const rows=await withEveryCard(()=>{
+  const linked=allCards.filter(c=>claims.get(c.id)?.mine), likely=maybeMe(), taken=new Set(linked.flatMap(c=>[...c.sharedWith,...c.mineIn,...(c.sharedWith.length?[]:[list])]));
+  const open=groups.filter(g=>!taken.has(g.id)&&(likely.some(c=>groupOf(c)===g.id)||(g.leader_id!==user.id&&allCards.some(c=>claimable(c)&&c.name!==NO_NAME&&c.groupIds.includes(g.id)))));
+  return [...linked.map(c=>({id:c.id,name:c.name,group:groups.find(g=>g.id===groupOf(c))?.name||''})),...open.map(g=>({group:g.name,to:g.id}))];
+ });
+ modal(`${head('연결된 카드')}<div class="my-links">${rows.map(x=>x.id?`<div><p><b>${esc(profile.display_name)}</b>${LINKED}<span>${esc(x.group)} (${esc(x.name)})</span></p><button type="button" data-do="claim-off" data-id="${esc(x.id)}">연결 풀기</button></div>`:`<div><p class="off"><span>${esc(x.group)}</span><small>연결 안 됨</small></p><button type="button" data-do="my-link-pick" data-id="${esc(x.to)}">연결하기</button></div>`).join('')||'<p class="hint">연결할 카드가 없어요.</p>'}</div>`);
 }
-async function pickMyCard(){
- const list=await withEveryCard(()=>{const likely=maybeMe();return [...likely,...allCards.filter(c=>claimable(c)&&c.name!==NO_NAME&&!likely.includes(c))].map(c=>({id:c.id,name:c.name,where:cardLabel(c),likely:likely.includes(c)}))});
- modal(`${head('연결하기')}<p>내 이름으로 적힌 카드를 골라 주세요.</p><div class="link-list">${list.map(c=>`<button type="button" data-do="claim-yes" data-id="${esc(c.id)}"><strong>${esc(c.name)}${c.likely?' <em>나인 것 같아요</em>':''}</strong><small>${esc(c.where)}</small></button>`).join('')}</div><p class="hint" id="form-error" role="alert"></p>`);
+async function pickMyCard(group){
+ const list=await withEveryCard(()=>{const here=c=>c.groupIds.includes(group)||c.mineIn.includes(group), likely=maybeMe().filter(here);return [...likely,...allCards.filter(c=>claimable(c)&&c.name!==NO_NAME&&here(c)&&!likely.includes(c)&&group!==myList()?.id)].map(c=>({id:c.id,name:c.name,text:c.prayers[0].content,likely:likely.includes(c)}))});
+ modal(`${head('어느 카드가 나인가요?')}<div class="link-list pick-one">${list.map(nameChoice).join('')}</div><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn" id="which-next" data-do="close" disabled>연결하기</button></div>`);
 }
-// The edit screen stays open with what was typed; the topics written for me are added as new lines.
-async function takeInto(id){
- const extra=await withEveryCard(()=>writtenForMe(id)), have=[...document.querySelectorAll('#prayer-form .batch-row')].map(rowText), add=extra.filter(p=>!have.includes(p.content));
- close();if(!add.length)return;
+const nameChoice=c=>`<label ${c.likely?'class="likely"':''}><input type="radio" name="which" value="${esc(c.id)}"><span><strong>${esc(c.name)}${c.likely?` <em>${esc(profile.display_name)}님인가요?</em>`:''}</strong>${c.text?`<small>${esc(c.text)}</small>`:''}</span></label>`;
+// Linked means brought: the topics written for me become mine at once. Unlinked means none of them is left in my list.
+let broughtFrom=new Map();
+async function bring(extra){
+ for(const p of extra)broughtFrom.set(await savePrayer(client,{text:p.content,scope:p.scope,urgent:p.urgent,groups:p.pick}),p.from);
+ if(extra.length){await load();if(selected)await loadCards(selected,openCard()||cards[cardIndex]?.key)}
+}
+async function bringIntoForm(id){
+ const have=new Set(prayers.map(p=>p.id));await bring(await withEveryCard(()=>writtenForMe(id)));
+ close();const add=prayers.filter(p=>!have.has(p.id));if(!add.length)return;
  const rows=$('#rows');for(const x of [...rows.children])if(!x.dataset.id&&!rowText(x))x.remove();
- rows.insertAdjacentHTML('beforeend',add.map(p=>row(p)).join(''));unsaved=true;
- const first=rows.children[rows.children.length-add.length];first.scrollIntoView({block:'center'});
+ rows.insertAdjacentHTML('beforeend',add.map(p=>row(p)).join(''));
+ rows.children[rows.children.length-add.length].scrollIntoView({block:'center'});
+}
+// Mine that came from this card and were not changed since: the same words, shown only where the card is.
+function broughtBy(card){
+ const where=new Set([...card.sharedWith,...card.mineIn]), to=p=>shares.filter(x=>x.prayer_id===p.id), only=p=>p.scope==='groups'?to(p).length>0&&to(p).every(x=>where.has(x.group_id)):!card.sharedWith.length&&p.scope==='private';
+ return prayers.filter(p=>only(p)&&card.prayers.some(x=>x.content.trim()===p.content.trim())).map(p=>p.id);
+}
+async function askUnlink(id){
+ const x=await withEveryCard(()=>{const c=allCards.find(c=>c.manual&&c.id===id);return c&&{name:c.name,ids:broughtBy(c)}});if(!x)return showMyLinks();
+ modal(`${head('연결을 풀까요?')}<p>${x.ids.length?`‘${esc(x.name)}’ 카드에서 가져온 기도제목 ${x.ids.length}개가 내 목록에서 빠져요.`:`‘${esc(x.name)}’ 카드가 나와 따로 보여요.`}</p>${x.ids.length?'<p class="hint">기도 히스토리에는 남아요.</p>':''}<p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="my-links">취소</button><button type="button" class="btn" data-do="claim-off-yes" data-id="${esc(id)}" data-ids="${esc(x.ids.join(','))}">연결 풀기</button></div>`);
+}
+async function unlinkMe(id,ids){
+ const {error}=await client.rpc('release_card',{manual:id});if(error)throw error;
+ if(ids.length){
+  await putAway(ids);await load();
+  for(const el of document.querySelectorAll('#prayer-form .batch-row'))if(ids.includes(el.dataset.id)){if($('#rows').children.length===1)addRowAfter(el);el.remove()}
+ }
+ await refreshClaims();await showMyLinks();
 }
 async function refreshClaims(){const {data,error}=await client.rpc('card_claims_seen');if(error)throw error;setClaims(data);if(selected)await loadCards(selected,openCard()||cards[cardIndex]?.key)}
 async function afterClaim(key){const {data,error}=await client.rpc('card_claims_seen');if(error)throw error;setClaims(data);await loadCards(selected,key);close();render();scrollTo(0,0)}
 function renameWritten(card){
  const own=card.prayers[0].own_name, near=myClaimNear(card);
- modal(`${head('카드 수정')}<form id="nick-form" data-member="${esc(card.id)}"><label class="field" for="nick-name">나에게 보일 이름</label><input class="input" id="nick-name" maxlength="80" value="${esc(card.name)}"><p class="hint">바꾼 이름은 나에게만 보여요. 비우면 원래 이름(${esc(own)})으로 돌아가요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button class="btn">저장</button></div></form><details class="more"><summary>더보기</summary><section class="link-box first"><h3>이 카드가 나인가요?</h3>${claimable(card)?`<button type="button" class="link-add" data-do="claim-ask" data-id="${esc(card.id)}">${LINKED} 나와 연결하기</button>`:`<p class="hint">${claims.has(card.id)?'다른 분이 이미 본인으로 연결한 카드예요.':near?`이 그룹에서는 이미 ‘${esc(near.name)}’ 카드가 나로 연결돼 있어요. 바꾸려면 나의 기도제목 ‘수정’의 ‘더보기’에서 먼저 연결을 풀어 주세요.`:'이미 다른 친구와 연결한 카드예요.'}</p>`}</section></details>`);
+ modal(`${head('카드 수정')}<form id="nick-form" data-member="${esc(card.id)}"><label class="field" for="nick-name">나에게 보일 이름</label><input class="input" id="nick-name" maxlength="80" value="${esc(card.name)}"><p class="hint">바꾼 이름은 나에게만 보여요. 비우면 원래 이름(${esc(own)})으로 돌아가요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button class="btn">저장</button></div></form><details class="more"><summary>더보기</summary><section class="link-box first"><h3>이 카드가 나인가요?</h3>${claimable(card)?`<button type="button" class="link-add" data-do="claim-ask" data-id="${esc(card.id)}">${LINKED} 나와 연결하기</button>`:`<p class="hint">${claims.has(card.id)?'다른 분이 이미 본인으로 연결한 카드예요.':near?`이 그룹에서는 이미 ‘${esc(near.name)}’ 카드가 나로 연결돼 있어요. 바꾸려면 나의 기도제목 ‘수정’의 ☰에서 먼저 연결을 풀어 주세요.`:'이미 다른 친구와 연결한 카드예요.'}</p>`}</section></details>`);
 }
 function renameMember(card){
  if(card.manual)return renameWritten(card);
@@ -433,7 +463,10 @@ async function loadCards(target=selected,keep=null){
  const rows=await Promise.all(from.map(async g=>{const {data,error}=await client.rpc('group_prayer_view',{target:g.id});if(error)throw error;return (target===ALL||g.id===target?data:data.filter(x=>placed.get(x.member_id)?.includes(target))).map(x=>({...x,group_id:g.id}))}));
  const rank=cardRank(fullOrder(groups,savedOrder,list),list);
  allCards=makeCards(rows.flat().filter(r=>!archived.some(p=>p.id===r.prayer_id)).map(withNickname),user.id,prayers,monthKey,target===ALL?c=>rank({id:c.id,groupIds:[...c.groupIds,...onlyMe(c.id)]}):undefined);
- const homes=await loadHomes(allCards.filter(c=>c.manual).map(c=>c.id));for(const c of allCards)if(c.manual){c.home=homes.get(c.id);c.mineIn=onlyMe(c.id)}
+ const written=allCards.filter(c=>c.manual).map(c=>c.id);
+ const [homes,linkedTo]=await Promise.all([loadHomes(written),written.length?client.from('manual_member_groups').select('member_id,group_id').in('member_id',written):{data:[]}]);if(linkedTo.error)throw linkedTo.error;
+ // Every group that can read the card, also one that is not on this screen.
+ for(const c of allCards)if(c.manual){c.home=homes.get(c.id);c.mineIn=onlyMe(c.id);c.sharedWith=[...new Set([c.home,...linkedTo.data.filter(x=>x.member_id===c.id).map(x=>x.group_id)])].filter(id=>id!==list&&groups.some(g=>g.id===id))}
  cards=linkCards(allCards,links,{id:user.id,name:profile.display_name});
  const kept=cards.findIndex(c=>c.key===keep||c.written?.some(w=>w.key===keep)), others=cards.filter(c=>c.id!==user.id);
  // Resume at the first person not yet prayed for today.
@@ -459,23 +492,21 @@ const savedState=p=>rowState({text:p.content,scope:p.scope,urgent:p.urgent,group
 // A heading is typed apart from the topic and stored in front of it as '[heading] '.
 const rowText=x=>{const text=x.querySelector('.batch-text').value.trim(), section=x.querySelector('.batch-section')?.value.replace(/[\[\]\n]/g,'').trim();return section&&text?`[${section}] ${text}`:text};
 async function savePrayerOrder(ids){if(ids.length){const {error}=await client.rpc('order_my_prayers',{ids});if(error)throw error}}
-function row(p=null){return `<div class="batch-row" data-id="${esc(p?.id||'')}" data-saved="${p?.id?esc(savedState(p)):''}">${p?.from?`<small class="row-from">${esc(p.from)}에서 가져옴</small>`:''}${splitSection(p?.content||'').section?`<input class="batch-section" maxlength="20" aria-label="소제목" placeholder="소제목 없음" value="${esc(splitSection(p.content).section)}">`:''}<div class="batch-main"><textarea class="batch-text" maxlength="4000" aria-label="기도제목" placeholder="기도제목을 입력하세요">${esc(splitSection(p?.content||'').text)}</textarea><button type="button" class="row-drop" data-do="remove-row" aria-label="이 기도제목 빼기">×</button></div><div class="batch-foot"><select class="batch-scope" aria-label="공유 범위"><option value="common" ${p?.scope==='common'?'selected':''}>전체 공개</option><option value="groups" ${p?.scope==='groups'?'selected':''}>그룹 공개</option><option value="private" ${p?.scope==='private'?'selected':''}>비공개</option></select><label class="urgent-choice"><input class="batch-urgent" type="checkbox" ${p?.urgent?'checked':''}> 긴급</label><button type="button" class="row-remove" data-do="remove-row">삭제</button><span class="row-moves"><button type="button" data-do="row-move" data-step="-1" aria-label="위로">▲</button><button type="button" data-do="row-move" data-step="1" aria-label="아래로">▼</button></span></div><div class="batch-groups" ${p?.scope==='groups'?'':'hidden'}>${groups.map(g=>`<label><input type="checkbox" value="${esc(g.id)}" ${p&&(p.pick?.includes(g.id)||shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id))?'checked':''}> ${esc(g.name)}</label>`).join('')}</div></div>`}
+function row(p=null){return `<div class="batch-row" data-id="${esc(p?.id||'')}" data-saved="${p?.id?esc(savedState(p)):''}">${p?.from||broughtFrom.get(p?.id)?`<small class="row-from">${esc(p.from||broughtFrom.get(p.id))}에서 가져옴</small>`:''}${splitSection(p?.content||'').section?`<input class="batch-section" maxlength="20" aria-label="소제목" placeholder="소제목 없음" value="${esc(splitSection(p.content).section)}">`:''}<div class="batch-main"><textarea class="batch-text" maxlength="4000" aria-label="기도제목" placeholder="기도제목을 입력하세요">${esc(splitSection(p?.content||'').text)}</textarea><button type="button" class="row-drop" data-do="remove-row" aria-label="이 기도제목 빼기">×</button></div><div class="batch-foot"><select class="batch-scope" aria-label="공유 범위"><option value="common" ${p?.scope==='common'?'selected':''}>전체 공개</option><option value="groups" ${p?.scope==='groups'?'selected':''}>그룹 공개</option><option value="private" ${p?.scope==='private'?'selected':''}>비공개</option></select><label class="urgent-choice"><input class="batch-urgent" type="checkbox" ${p?.urgent?'checked':''}> 긴급</label><button type="button" class="row-remove" data-do="remove-row">삭제</button><span class="row-moves"><button type="button" data-do="row-move" data-step="-1" aria-label="위로">▲</button><button type="button" data-do="row-move" data-step="1" aria-label="아래로">▼</button></span></div><div class="batch-groups" ${p?.scope==='groups'?'':'hidden'}>${groups.map(g=>`<label><input type="checkbox" value="${esc(g.id)}" ${p&&(p.pick?.includes(g.id)||shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id))?'checked':''}> ${esc(g.name)}</label>`).join('')}</div></div>`}
 function addRowAfter(old){old.insertAdjacentHTML('afterend',row());let next=old.nextElementSibling;next.querySelector('.batch-scope').value=old.querySelector('.batch-scope').value;next.querySelector('.batch-groups').hidden=next.querySelector('.batch-scope').value!=='groups';const selected=new Set([...old.querySelectorAll('.batch-groups input:checked')].map(x=>x.value));for(const box of next.querySelectorAll('.batch-groups input'))box.checked=selected.has(box.value);return next}
 // extra: topics someone wrote for me in a group, put in as new lines; nothing is stored until I save.
 function editPrayers(all,extra=[]) {
  unsaved=extra.length>0;menuOpen=false;
  prayerEditor = `<section class="prayer-edit-screen">
-  ${editBar(all ? '나의 기도제목 수정' : '기도제목 쓰기')}
+  ${all?editBar('나의 기도제목 수정','<button type="button" class="header-icon" data-do="my-links" aria-label="연결된 카드">☰</button>'):editBar('기도제목 쓰기')}
   <form id="prayer-form" data-editor class="card live-prayers">
-   ${extra.length?`<p class="who-sees">그룹에 적혀 있던 기도제목 ${extra.length}개를 맨 아래에 넣었어요. 필요 없는 것은 ×로 빼고 저장해 주세요.</p>`:''}
    <div id="rows">${all && (prayers.length||extra.length) ? [...bySection(prayers).values()].flat().map(p=>row(p)).join('')+extra.map(p=>row(p)).join('') : row()}</div>
    <button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button>
    <p class="hint">전체 공개는 내가 속한 모든 그룹, 그룹 공개는 고른 그룹, 비공개는 나만 볼 수 있어요. ×로 뺀 기도제목은 기도 히스토리에 남아요.</p>
    <p id="form-error" class="app-notice" role="alert"></p>
    <div class="form-actions"><button class="btn">저장</button></div>
-   ${all?'<button type="button" class="link more-links" data-do="my-links">더보기</button>':''}
   </form>
-  ${all && prayers.length ? `<section class="card rewrite"><strong>기도제목이 바뀌었나요?</strong><p>지금 ${prayers.length}개는 기도 히스토리에 남기고, 빈 화면에서 새로 써요.</p><button type="button" class="btn secondary" data-do="rewrite">처음부터 새로 쓰기</button></section>` : ''}
+  ${all && prayers.length ? `<section class="card rewrite"><strong>기도제목이 바뀌었나요?</strong><p>지금 기도제목은 기도 히스토리에 남기고, 빈 화면에서 새로 써요.</p><button type="button" class="btn secondary" data-do="rewrite">처음부터 새로 쓰기</button></section>` : ''}
  </section>`;
  render();
  $('#app h1').focus();
@@ -495,10 +526,11 @@ async function putAway(ids){
  if(error||data?.length!==ids.length)throw error||new Error('not archived');
 }
 function openEditor(html){unsaved=false;menuOpen=false;prayerEditor=html;render();$('#app h1').focus()}
+const groupNames=ids=>ids.map(id=>groups.find(g=>g.id===id)?.name).filter(Boolean).join(', ');
 function viewerPick(card){
- const list=myList()?.id, ids=[...new Set([...card.groupIds.filter(id=>id!==list),...card.mineIn])];
- return ids.length?`<section class="viewers"><h2>누가 볼 수 있나요?</h2>${ids.map(id=>{const g=groups.find(x=>x.id===id), shared=card.groupIds.includes(id);
-  return g.leader_id===user.id?`<fieldset data-group="${esc(id)}" data-was="${shared}"><legend>${esc(g.name)}</legend><label><input type="radio" name="see-${esc(id)}" value="1" ${shared?'checked':''}><span>그룹원과 함께</span></label><label><input type="radio" name="see-${esc(id)}" value="" ${shared?'':'checked'}><span>나만 보기</span></label></fieldset>`:`<p class="hint">${esc(g.name)}에 넣어 둔 카드예요. 나만 볼 수 있어요.</p>`}).join('')}</section>`:'';
+ const ids=[...new Set([...card.sharedWith,...card.mineIn])];
+ return ids.length?`<section class="viewers"><h2>누가 볼 수 있나요?</h2>${ids.map(id=>{const g=groups.find(x=>x.id===id), shared=card.sharedWith.includes(id);
+  return g.leader_id===user.id?`<fieldset data-group="${esc(id)}" data-was="${shared}"><legend>${esc(g.name)}</legend><label><input type="radio" name="see-${esc(id)}" value="1" ${shared?'checked':''}><span>그룹원과 함께</span></label><label><input type="radio" name="see-${esc(id)}" value="" ${shared?'':'checked'}><span>나만 보기</span></label></fieldset>`:`<p class="hint">${esc(g.name)}에 넣어 둔 카드예요. 이 그룹 사람들에게는 보이지 않아요.</p>`}).join('')}</section>`:'';
 }
 function editManual(card){
  openEditor(`<section class="prayer-edit-screen">${editBar('기도 카드 수정')}<form id="manualPrayerForm" data-editor data-member="${esc(card.id)}" data-group="${esc(card.home)}" data-name="${esc(card.name)}" data-removed="[]" class="card live-prayers"><label class="field" for="member-name">이름 (비워도 돼요)</label><input class="input" id="member-name" maxlength="80" value="${card.name===NO_NAME?'':esc(card.name)}"><div id="rows">${card.prayers.map(p=>row({id:p.prayer_id,content:p.content,urgent:p.urgent,scope:'common'})).join('')}</div><button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button>${viewerPick(card)}<p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn">저장</button></div>${claims.get(card.id)?.claimer_id&&!claims.get(card.id).mine?`<details class="more"><summary>더보기</summary><p class="hint claimed-by">‘${esc(nicknames.get(claims.get(card.id).claimer_id)||claims.get(card.id).claimer_name)}’님이 본인 카드로 연결했어요. <button type="button" class="link" data-do="claim-release" data-id="${esc(card.id)}">연결 풀기</button></p></details>`:''}<button type="button" class="link remove-person" data-do="remove-person">이 카드 삭제</button></form></section>`);
@@ -511,6 +543,7 @@ const picked=()=>{const ids=[...document.querySelectorAll('.organize-list input:
 // Every edit started in the card list: remember the place, then open the editor from its top.
 function editFromOrganize(open){fromOrganize=true;organizeAt=scrollY;$('#app').innerHTML='';open();scrollTo(0,0)}
 function closeEditor(done=''){
+ broughtFrom=new Map();
  unsaved=false;
  if(fromOrganize){fromOrganize=false;showOrganize(done);scrollTo(0,organizeAt)}else{prayerEditor=null;render()}
 }
@@ -571,7 +604,7 @@ function dragOrder(e){
 document.addEventListener('pointerdown',dragOrder);
 // Tapping the dark area closes a small window, unless something typed in it would be lost.
 let pressedOutside=false;
-const outside=e=>e.target.classList?.contains('modal-back')&&!e.target.classList.contains('ask-me');
+const outside=e=>e.target.classList?.contains('modal-back')&&!e.target.matches('.ask-me,.must');
 const typedInWindow=()=>[...document.querySelectorAll('#modal textarea,#modal input:not([type=checkbox]):not([type=radio]):not([readonly])')].some(x=>x.value.trim()!==x.defaultValue.trim());
 document.addEventListener('pointerdown',e=>{pressedOutside=outside(e)});
 document.addEventListener('click',e=>{if(pressedOutside&&outside(e)&&!typedInWindow())close()});
@@ -732,10 +765,22 @@ async function saveImport(){
  await load();prayerEditor=null;importItems=[];await openPrayer(ALL);
 }
 async function saveManual(f){
- const name=$('#member-name').value.trim()||NO_NAME, group=f.dataset.group, member=f.dataset.member;
+ const name=$('#member-name').value.trim()||NO_NAME;
  const rows=[...f.querySelectorAll('.batch-row')].map(el=>({el,id:el.dataset.id||null,text:rowText(el),scope:'common',urgent:el.querySelector('.batch-urgent').checked,groups:[]}));
  if(!rows.some(r=>r.text)||rows.some(r=>r.id&&!r.text))throw new Error('기도제목을 입력해 주세요.');
  const check=({data,error})=>{if(error||!data?.length)throw error||new Error('not saved');return data[0]};
+ const turned=[...f.querySelectorAll('.viewers fieldset')].map(x=>({id:x.dataset.group,share:!!x.querySelector('input:checked').value,was:x.dataset.was==='true'})).filter(x=>x.share!==x.was);
+ // What is newly written must never be readable by a group the card is being taken from, so that is done first; a group that is added comes last.
+ const turn=async want=>{for(const x of turned.filter(want)){
+  await load();await loadCards(ALL);const card=allCards.find(c=>c.manual&&c.id===f.dataset.member);if(!card)throw new Error('card unavailable');
+  f.dataset.member=await setViewers(card,x.id,x.share);f.querySelector(`fieldset[data-group="${x.id}"]`).dataset.was=String(x.share);
+  if(!card.copied)continue;
+  // Leaving its home group stored the card anew in my own list: the lines on screen now stand for the copies.
+  f.dataset.group=myList().id;for(const r of rows)if(r.id)r.el.dataset.id=r.id=card.copied.get(r.id);
+  f.dataset.removed=JSON.stringify(JSON.parse(f.dataset.removed).map(id=>card.copied.get(id)).filter(Boolean));
+ }};
+ await turn(x=>!x.share);
+ const group=f.dataset.group, member=f.dataset.member;
  if(name!==f.dataset.name){check(await client.from('manual_members').update({name}).eq('id',member).select('id'));f.dataset.name=name}
  for(const r of rows){
   const state=rowState(r);if(!r.text||(r.id&&r.el.dataset.saved===state))continue;
@@ -744,15 +789,9 @@ async function saveManual(f){
  }
  const removed=JSON.parse(f.dataset.removed);
  if(removed.length){const {error}=await client.from('manual_prayers').delete().in('id',removed);if(error)throw error;f.dataset.removed='[]'}
- const turned=[...f.querySelectorAll('.viewers fieldset')].map(x=>({id:x.dataset.group,share:!!x.querySelector('input:checked').value,was:x.dataset.was==='true'})).filter(x=>x.share!==x.was);
- let now=member;
- for(const x of turned){
-  // Use what is stored now: the topics may just have been edited, and moving copies them.
-  await load();await loadCards(ALL);const card=allCards.find(c=>c.manual&&c.id===now);if(!card)throw new Error('card unavailable');
-  now=await setViewers(card,x.id,x.share);f.dataset.member=now;f.querySelector(`fieldset[data-group="${x.id}"]`).dataset.was=String(x.share);
- }
+ await turn(x=>x.share);
  if(turned.length)await load();else await loadProgress();
- await loadCards(selected,'m:'+now);closeEditor('카드를 수정했어요.');
+ await loadCards(selected,'m:'+f.dataset.member);closeEditor('카드를 수정했어요.');
 }
 async function openCalendar(){const now=new Date(),date=new Date(now.getFullYear(),now.getMonth()+calendarOffset,1),year=date.getFullYear(),month=date.getMonth(),days=new Date(year,month+1,0).getDate(),start=new Date(year,month,1).getDay(),first=`${year}-${String(month+1).padStart(2,'0')}-01`,last=`${year}-${String(month+1).padStart(2,'0')}-${String(days).padStart(2,'0')}`;const {data,error}=await client.from('prayer_day_stamps').select('day').gte('day',first).lte('day',last);if(error)throw error;const marked=new Set(data.map(x=>x.day));let cells=Array(start).fill('<td></td>');for(let d=1;d<=days;d++){let key=`${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;cells.push(`<td>${d}${marked.has(key)?'<br>🌿':''}</td>`)}while(cells.length%7)cells.push('<td></td>');let weeks='';for(let i=0;i<cells.length;i+=7)weeks+=`<tr>${cells.slice(i,i+7).join('')}</tr>`;modal(`${head('기도 달력')}<div class="calendar-heading"><button class="btn secondary small" data-do="calendar-month" data-step="-1">‹</button><h3>${year}년 ${month+1}월</h3><button class="btn secondary small" data-do="calendar-month" data-step="1" ${calendarOffset===0?'disabled':''}>›</button></div><table class="activity-calendar"><thead><tr>${['일','월','화','수','목','금','토'].map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${weeks}</tbody></table>`)}
 function simpleForm(kind){const isGroup=kind==='group', isName=kind==='name';modal(`${head(isName?'이름 수정':isGroup?'그룹 만들기':'그룹 참여')}<form id="simple-form" data-kind="${kind}"><label class="field" for="value">${isName?'이름':isGroup?'그룹 이름':'초대 코드 또는 링크'}</label><input class="input" id="value" required maxlength="${isName?'80':isGroup?'100':'500'}" value="${isName?esc(profile.display_name):esc(sessionStorage.getItem('pfy-invite')||'')}"><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button class="btn">${isGroup?'만들기':isName?'저장':'참여'}</button></div></form>`)}
@@ -862,7 +901,7 @@ document.addEventListener('click',async e=>{
  }
  else if(act==='seed-history'){seedHistory=null;render();await loadSeedHistory()}
  else if(act==='pick-invite')pickInviteGroup();
- else if(act==='rewrite'){if([...document.querySelectorAll('.batch-row')].some(x=>{const text=rowText(x);return x.dataset.id?rowState({text,scope:x.querySelector('.batch-scope').value,urgent:x.querySelector('.batch-urgent').checked,groups:[...x.querySelectorAll('.batch-groups input:checked')].map(y=>y.value)})!==x.dataset.saved:text}))$('#form-error').textContent='고친 내용을 먼저 저장해 주세요.';else rewritePrayers()}
+ else if(act==='rewrite')rewritePrayers();
  else if(act==='add-row')addRowAfter($('#rows').lastElementChild).querySelector('.batch-text').focus();
  else if(act==='group-more'){const g=groups.find(x=>x.id===b.dataset.id);if(g)groupMenu(g)}
  else if(act==='group-people'){const g=groups.find(x=>x.id===b.dataset.id);if(g){b.disabled=true;await showPeople(g)}}
@@ -941,13 +980,13 @@ document.addEventListener('click',async e=>{
  else if(act==='claim-ask')askClaim(b.dataset.id);
  else if(act==='claim-no'){notSame.push(pairKey(b.dataset.id,user.id));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}close();render()}
  else if(act==='offer-no'){b.disabled=true;const {error}=await client.rpc('decline_card',{manual:b.dataset.id});if(error)throw error;offers.delete(b.dataset.id);notSame.push(pairKey(b.dataset.id,user.id));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}close();await askOffer()}
- else if(act==='claim-yes'){b.disabled=true;if(b.dataset.group&&selected!==b.dataset.group)await openPrayer(b.dataset.group);const {data,error}=await client.rpc('claim_card',{manual:b.dataset.id});if(error)throw error;if(data==='ok'&&$('#prayer-form')){await refreshClaims();await takeInto(b.dataset.id)}else if(data==='ok'){await afterClaim('u:'+user.id);const extra=writtenForMe(b.dataset.id);if(extra.length){editPrayers(true,extra);scrollTo(0,0)}}else{b.disabled=false;$('#form-error').textContent=data==='taken'?'다른 분이 이미 본인으로 연결한 카드예요.':'이 그룹에서는 이미 다른 카드가 나로 연결돼 있어요.'}}
- else if(act==='claim-take'){b.disabled=true;await takeInto(b.dataset.id)}
+ else if(act==='claim-yes'){b.disabled=true;if(b.dataset.group&&selected!==b.dataset.group)await openPrayer(b.dataset.group);const {data,error}=await client.rpc('claim_card',{manual:b.dataset.id});if(error)throw error;if(data==='ok'&&$('#prayer-form')){await refreshClaims();await bringIntoForm(b.dataset.id)}else if(data==='ok'){await afterClaim('u:'+user.id);const extra=writtenForMe(b.dataset.id);if(extra.length){await bring(extra);editPrayers(true);scrollTo(0,0)}}else{b.disabled=false;$('#form-error').textContent=data==='taken'?'다른 분이 이미 본인으로 연결한 카드예요.':'이 그룹에서는 이미 다른 카드가 나로 연결돼 있어요.'}}
  else if(act==='guide-go')turnGuide(Number(b.dataset.step));
  else if(act==='guide-skip'){markGuideSeen();askLogin()}
  else if(act==='my-links'){b.disabled=true;try{await showMyLinks()}finally{b.disabled=false}}
- else if(act==='my-link-pick'){b.disabled=true;await pickMyCard()}
- else if(act==='claim-off'){b.disabled=true;const {error}=await client.rpc('release_card',{manual:b.dataset.id});if(error)throw error;await refreshClaims();await showMyLinks()}
+ else if(act==='my-link-pick'){b.disabled=true;await pickMyCard(b.dataset.id)}
+ else if(act==='claim-off'){b.disabled=true;await askUnlink(b.dataset.id)}
+ else if(act==='claim-off-yes'){b.disabled=true;await unlinkMe(b.dataset.id,b.dataset.ids.split(',').filter(Boolean))}
  else if(act==='claim-release'){b.disabled=true;const {error}=await client.rpc('release_card',{manual:b.dataset.id});if(error)throw error;claims.delete(b.dataset.id);b.closest('.claimed-by').textContent='연결을 풀었어요.'}
  else if(act==='rename-member')renameMember(cards[cardIndex]);
  else if(act==='organize-edit'){const card=allCards.find(c=>c.manual&&c.id===b.dataset.id);if(card&&canEditCard(card))editFromOrganize(()=>editManual(card))}
@@ -1031,3 +1070,5 @@ document.addEventListener('paste',e=>{if(!e.target.matches('.batch-text'))return
 let guideFrom=null;
 document.addEventListener('touchstart',e=>{guideFrom=e.target.closest('#guide')?[e.changedTouches[0].clientX,e.changedTouches[0].clientY]:null},{passive:true});
 document.addEventListener('touchend',e=>{if(!guideFrom||!$('#guide'))return;const dx=e.changedTouches[0].clientX-guideFrom[0], dy=e.changedTouches[0].clientY-guideFrom[1];guideFrom=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)turnGuide(dx<0?1:-1)},{passive:true});
+// Choosing a name only marks it; the button below goes on.
+document.addEventListener('change',e=>{if(e.target.name!=='which')return;const next=$('#which-next');next.disabled=false;next.dataset.do=e.target.value?'claim-yes':'close';next.dataset.id=e.target.value;$('#form-error').textContent=''});
