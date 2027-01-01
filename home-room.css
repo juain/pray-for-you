@@ -438,3 +438,13 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 #prayer-form>.batch-add,#manualPrayerForm>.batch-add{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;margin:14px 0 12px}
 .edit-side .header-icon{font-size:23px}
 .must-head{margin:0 0 16px;font-size:20px}
+body:has(.account-page) .main{display:flex;flex-direction:column;min-height:100dvh;padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+body:has(.account-page) :is(.content,#app){display:flex;flex:1;flex-direction:column;width:100%}
+.account-page{display:flex;flex:1;flex-direction:column}
+button.link.leave-link{align-self:flex-start;margin:auto 0 0;border:0;background:none;box-shadow:none;padding:12px;color:#8a7a72;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.leave-warn{padding:14px 16px;border-radius:13px;background:#fbefea;color:#7d3a2a}
+.leave-warn ul{margin:9px 0 0;padding-left:19px;line-height:1.7}
+.leave-check{display:flex;align-items:center;gap:10px;min-height:48px;margin-top:12px;font-size:15px}
+.leave-check input{flex:none;width:21px;height:21px;margin:0;accent-color:#a4452f}
+.leave-yes{background:#a4452f;color:#fff}
+.leave-yes:disabled{background:#e6ddd9;color:#a3958f}

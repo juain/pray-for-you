@@ -50,7 +50,8 @@ let unsaved=false; // Something was typed on the open editing screen and not sav
 const modal = body => { $('#modal').innerHTML=`<div class="modal-back"><div class="modal" role="dialog" aria-modal="true">${body}</div></div>`; $('#modal input:not([type=checkbox]),#modal textarea')?.focus(); };
 const close = () => { $('#modal').innerHTML=''; };
 const head = title => `<div class="modal-head"><h2>${esc(title)}</h2><button type="button" class="close" data-do="close" aria-label="닫기">×</button></div>`;
-const err = () => notice('처리하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');
+// With a window open, the page behind it is covered, so the message goes into the window.
+const err = () => {const text='처리하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.',inside=document.querySelector('#modal #form-error');if(inside)inside.textContent=text;else notice(text)};
 const musicLabel=()=>`<svg class="music-sign" viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">${music.playing?'<rect x="5" y="4" width="5" height="16" rx="1.5"/><rect x="14" y="4" width="5" height="16" rx="1.5"/>':'<path d="M7 4.6c0-1 1.1-1.6 2-1.1l11 7.4c.8.5.8 1.7 0 2.2L9 20.5c-.9.5-2-.1-2-1.1z"/>'}</svg><span class="music-name">${esc(isYouTube()?music.title||'유튜브 음악':'기도 음악')}</span>`;
 const musicHint=()=>music.playing?'음악 일시정지':'음악 재생';
 music.onchange=()=>{const b=document.querySelector('[data-do=music]');if(b){b.innerHTML=musicLabel();b.setAttribute('aria-pressed',music.playing);b.setAttribute('aria-label',musicHint())}};
@@ -137,11 +138,11 @@ function renderMy() {
   ? `<div class="detail-header pray-header my-top">${backButton('data-do="my-menu"')}<h1>${title}</h1></div>`
   : `<div class="detail-header pray-header my-top">${homeButton('data-nav="home"')}<h1>${title}</h1></div>`;
  if (mySection === 'account') {
-  return `${heading}<section class="card"><dl class="account-info">
+  return `<div class="account-page">${heading}<section class="card"><dl class="account-info">
    <div><dt>이름</dt><dd>${esc(profile.display_name)}</dd><button class="btn secondary small" data-do="edit-profile">이름 수정</button></div>
    <div><dt>로그인 방식</dt><dd>${providerLabel}</dd></div>
    ${user.email ? `<div><dt>이메일</dt><dd>${esc(user.email)}</dd></div>` : ''}
-  </dl></section>`;
+  </dl></section><button class="link leave-link" data-do="leave">회원 탈퇴</button></div>`;
  }
  if (mySection === 'seeds') {
   const date = value => new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeZone:'Asia/Seoul'}).format(new Date(value));
@@ -173,6 +174,22 @@ function renderMy() {
  return `${heading}<button class="card my-profile" data-do="my-section" data-section="account" aria-label="내 계정"><span class="avatar" aria-hidden="true">${esc(profile.display_name.slice(0,1))}</span><span><strong>${esc(profile.display_name)}</strong><small>로그인 방식 · ${providerLabel}</small></span><span aria-hidden="true">›</span></button>
  <div class="my-menu card">${menus.slice(1).map(([key, label]) => `<button ${key === 'decorate' ? 'data-nav="decorate"' : key === 'calendar' || key === 'pick-invite' || key === 'join' || key === 'text-size' ? `data-do="${key}"` : `data-do="my-section" data-section="${key}"`}>${label}${key === 'seeds' || key === 'decorate' ? ' <small class="later">(배포 시 생략)</small>' : ''}<span aria-hidden="true">›</span></button>`).join('')}</div>
  <button class="link my-logout" data-do="logout">로그아웃</button>`;
+}
+// Leaving for good: say what goes, and wait for a clear yes.
+async function askLeave(){
+ const led=groups.filter(g=>g.leader_id===user.id&&g.id!==myList()?.id);
+ const others=await Promise.all(led.map(async g=>{const {data,error}=await client.rpc('group_member_names',{target:g.id});if(error)throw error;return data.some(x=>x.member_id!==user.id)}));
+ const passed=led.filter((_,i)=>others[i]).map(g=>`‘${esc(g.name)}’`).join(', ');
+ modal(`${head('정말 탈퇴할까요?')}<div class="leave-warn"><strong>모든 데이터가 삭제되고 되돌릴 수 없어요.</strong><ul><li>그룹 연결이 모두 끊겨요</li><li>나의 기도제목과 기도 히스토리</li><li>내 기도 리스트와 기도 달력</li></ul></div>${passed?`<p class="hint">${passed} 그룹과 거기 적힌 카드는 남고, 먼저 들어온 그룹원이 그룹장이 돼요.</p>`:''}<label class="leave-check"><input type="checkbox" id="leave-ok"> 모두 삭제되는 것을 확인했어요</label><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="close">취소</button><button type="button" class="btn leave-yes" id="leave-yes" data-do="leave-yes" disabled>탈퇴하기</button></div>`);
+}
+async function leaveForGood(){
+ const id=user.id,{error}=await client.rpc('delete_my_account');if(error)throw error;
+ try{for(const key of ['pfy-from-'+id,'pfy-eden-outfit:'+id,'pfy-not-same'])localStorage.removeItem(key);sessionStorage.removeItem('pfy-invite')}catch{}
+ const out=await client.auth.signOut({scope:'local'}).catch(error=>({error}));
+ // The account is gone either way, so this phone must not keep its sign-in.
+ if(out.error)try{for(const key of Object.keys(localStorage))if(/^sb-.*-auth-token/.test(key))localStorage.removeItem(key)}catch{}
+ await sessionChanged(null);
+ modal(`${head('탈퇴했어요')}<p>계정과 데이터를 모두 삭제했어요.</p><div class="form-actions"><button type="button" class="btn" data-do="close">확인</button></div>`);
 }
 // The tree makes room for the verse; the letters shrink only if even the smallest tree would be touched.
 function fitVerse(){
@@ -886,6 +903,8 @@ document.addEventListener('click',async e=>{
   const {error}=await client.auth.signInWithOAuth({provider,options});
   if(error)throw error;
  }
+ else if(act==='leave'){b.disabled=true;try{await askLeave()}finally{b.disabled=false}}
+ else if(act==='leave-yes'){b.disabled=true;await leaveForGood()}
  else if(act==='logout'){const {error}=await client.auth.signOut();if(error)throw error}
  else if(act==='room-cancel'){roomEditing=false;page='my';mySection='';render()}
  else if(act==='prayer-cancel'&&unsaved)modal(`${head('저장하지 않고 나갈까요?')}<p>지금 고친 내용은 저장되지 않아요.</p><div class="form-actions"><button type="button" class="btn secondary" data-do="discard">나가기</button><button type="button" class="btn" data-do="close">계속 쓰기</button></div>`);
@@ -1076,3 +1095,4 @@ document.addEventListener('touchstart',e=>{guideFrom=e.target.closest('#guide')?
 document.addEventListener('touchend',e=>{if(!guideFrom||!$('#guide'))return;const dx=e.changedTouches[0].clientX-guideFrom[0], dy=e.changedTouches[0].clientY-guideFrom[1];guideFrom=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)turnGuide(dx<0?1:-1)},{passive:true});
 // Choosing a name only marks it; the button below goes on.
 document.addEventListener('change',e=>{if(e.target.name!=='which')return;const next=$('#which-next');next.disabled=false;next.dataset.do=e.target.value?'claim-yes':'close';next.dataset.id=e.target.value;$('#form-error').textContent=''});
+document.addEventListener('change',e=>{if(e.target.id==='leave-ok')$('#leave-yes').disabled=!e.target.checked});
