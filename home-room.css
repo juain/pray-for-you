@@ -467,3 +467,8 @@ html.no-scroll{overflow:hidden;overscroll-behavior:none}
 .people li:has(.put-out){padding:9px 0}
 .people .put-out{flex:none;min-height:36px;padding:0 11px;border:1px solid #dcc7bf;border-radius:10px;background:#fff;color:#94503c;font-size:14px;font-weight:600}
 .people li .sees .scope-pill svg{margin-left:0}
+/* 그룹 초대: 링크가 먼저, 코드는 아래에 작게 */
+.code-line{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.code-line label{color:#71827a;font-size:13px}
+.code-line div{display:flex;align-items:center;gap:10px;margin-top:4px}
+.code-line input{flex:1;min-width:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:600}
