@@ -503,3 +503,4 @@ html.hold-top{overflow:hidden}
 .card-top.mine .card-sub{order:3;flex:0 0 100%;margin-top:0}
 .card-top.mine .card-sub .scope-pill{margin-left:auto;text-align:right}
 .pray-card .prayer-line .line-controls{justify-self:end;text-align:right}
+#prayer-form .who-sees{margin-bottom:16px;word-break:keep-all}
