@@ -372,10 +372,10 @@ function askWhichIsMe(id){
  modal(`<p class="ask-hello">${esc(profile.display_name)}님, 반가워요</p><h2>이 중에 내가 있나요?</h2><p>${esc(g.name)}에 적혀 있는 이름이에요.</p><div class="link-list pick-one">${list.map(c=>nameChoice({id:c.id,name:c.name,texts:c.prayers.map(p=>p.content),likely:likely.includes(c)})).join('')}</div><p class="hint">내 이름을 고르면 나와 연결돼요. 그룹장도 알 수 있어요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn" id="which-next" data-do="close" disabled>다음</button><button type="button" class="btn secondary" data-do="add-me">없어요, 새로 추가할게요</button></div>`);
  $('#modal .modal-back').classList.add('ask-me');askedAt=Date.now();
 }
-// Not written there yet: my own topic is added, shown to this group only until I choose otherwise.
+// Not written there yet: my own topic is added, open to all my groups; this group is already ticked if I choose groups instead.
 function addMe(group){
  close();
- editPrayers(prayers.length>0,[{content:'',scope:'groups',pick:[group]}]);unsaved=false;
+ editPrayers(prayers.length>0,[{content:'',scope:'common',pick:[group]}]);unsaved=false;
  scrollTo(0,0);[...document.querySelectorAll('.batch-text')].at(-1)?.focus();
 }
 // The leader linked a written card with me: asked as soon as the app opens, over whichever screen is there.
@@ -532,6 +532,8 @@ const savedState=p=>rowState({text:p.content,scope:p.scope,urgent:p.urgent,group
 const rowText=x=>{const text=x.querySelector('.batch-text').value.trim(), section=x.querySelector('.batch-section')?.value.replace(/[\[\]\n]/g,'').trim();return section&&text?`[${section}] ${text}`:text};
 async function savePrayerOrder(ids){if(ids.length){const {error}=await client.rpc('order_my_prayers',{ids});if(error)throw error}}
 function row(p=null){return `<div class="batch-row" data-id="${esc(p?.id||'')}" data-saved="${p?.id?esc(savedState(p)):''}">${p?.from||broughtFrom.get(p?.id)?`<small class="row-from">${esc(p.from||broughtFrom.get(p.id))}에서 가져옴</small>`:''}${splitSection(p?.content||'').section?`<input class="batch-section" maxlength="20" aria-label="소제목" placeholder="소제목 없음" value="${esc(splitSection(p.content).section)}">`:''}<div class="batch-main"><textarea class="batch-text" maxlength="4000" aria-label="기도제목" placeholder="기도제목을 입력하세요">${esc(splitSection(p?.content||'').text)}</textarea><button type="button" class="row-drop" data-do="remove-row" aria-label="이 기도제목 빼기">×</button></div><div class="batch-foot"><select class="batch-scope" aria-label="공유 범위"><option value="common" ${p?.scope==='common'?'selected':''}>전체 공개</option><option value="groups" ${p?.scope==='groups'?'selected':''}>그룹 공개</option><option value="private" ${p?.scope==='private'?'selected':''}>비공개</option></select><label class="urgent-choice"><input class="batch-urgent" type="checkbox" ${p?.urgent?'checked':''}> 긴급</label><button type="button" class="row-remove" data-do="remove-row">삭제</button><span class="row-moves"><button type="button" data-do="row-move" data-step="-1" aria-label="위로">▲</button><button type="button" data-do="row-move" data-step="1" aria-label="아래로">▼</button></span></div><div class="batch-groups" ${p?.scope==='groups'?'':'hidden'}>${groups.map(g=>`<label><input type="checkbox" value="${esc(g.id)}" ${p&&(p.pick?.includes(g.id)||shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id))?'checked':''}> ${esc(g.name)}</label>`).join('')}</div></div>`}
+// A new topic starts open to all my groups; lines pasted at once keep what was chosen for the first.
+function openToAll(el){el.querySelector('.batch-scope').value='common';el.querySelector('.batch-groups').hidden=true}
 function addRowAfter(old){old.insertAdjacentHTML('afterend',row());let next=old.nextElementSibling;next.querySelector('.batch-scope').value=old.querySelector('.batch-scope').value;next.querySelector('.batch-groups').hidden=next.querySelector('.batch-scope').value!=='groups';const selected=new Set([...old.querySelectorAll('.batch-groups input:checked')].map(x=>x.value));for(const box of next.querySelectorAll('.batch-groups input'))box.checked=selected.has(box.value);return next}
 // extra: topics someone wrote for me in a group, put in as new lines; nothing is stored until I save.
 function editPrayers(all,extra=[]) {
@@ -555,8 +557,8 @@ function rewritePrayers(){
  const first=prayers[0];
  $('#app').innerHTML='';
  openEditor(`<section class="prayer-edit-screen">${editBar('새 기도제목 쓰기')}<form id="prayer-form" data-editor data-mode="replace" class="card live-prayers"><p class="who-sees">업데이트하면 지금 기도제목 ${prayers.length}개는 기도 히스토리로 옮겨지고, 여기 쓴 것만 보여요.</p><div id="rows">${row()}</div><button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button><p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn">업데이트</button></div></form></section>`);
- // Start with the visibility used so far, so private topics are not opened up by accident.
- const el=$('.batch-row'), scope=el.querySelector('.batch-scope');scope.value=first.scope;el.querySelector('.batch-groups').hidden=first.scope!=='groups';
+ // Open to all my groups; the groups used so far are ticked in case I choose groups instead.
+ const el=$('.batch-row');openToAll(el);
  for(const box of el.querySelectorAll('.batch-groups input'))box.checked=shares.some(s=>s.prayer_id===first.id&&s.group_id===box.value);
  scrollTo(0,0);
 }
@@ -976,7 +978,7 @@ document.addEventListener('click',async e=>{
  else if(act==='seed-history'){seedHistory=null;render();await loadSeedHistory()}
  else if(act==='pick-invite')pickInviteGroup();
  else if(act==='rewrite')rewritePrayers();
- else if(act==='add-row')addRowAfter($('#rows').lastElementChild).querySelector('.batch-text').focus();
+ else if(act==='add-row'){const next=addRowAfter($('#rows').lastElementChild);openToAll(next);next.querySelector('.batch-text').focus()}
  else if(act==='group-more'){const g=groups.find(x=>x.id===b.dataset.id);if(g)groupMenu(g)}
  else if(act==='group-people'){const g=groups.find(x=>x.id===b.dataset.id);if(g){b.disabled=true;await showPeople(g)}}
  else if(act==='group-rename'){const g=groups.find(x=>x.id===b.dataset.id);if(g&&canRename(g))askGroupName(g)}
