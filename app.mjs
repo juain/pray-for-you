@@ -198,6 +198,18 @@ function fitVerse(){
  let size=parseFloat(getComputedStyle(text).fontSize);
  while(size>15&&box.getBoundingClientRect().bottom>verseLimit(innerWidth,innerHeight,user?prayerDays:SAMPLE_DAYS))text.style.fontSize=--size+'px';
 }
+// When every topic is already in view above the buttons, the prayer screen does not move at all.
+// With YouTube playing it still does: its player is below and must stay reachable.
+function fitPrayer(){
+ const dock=$('.pray-dock'), card=dock&&($('#personCard')||$('.pray-empty')), root=document.documentElement;
+ if(dock)document.body.style.setProperty('--dock',dock.offsetHeight+'px');
+ const fits=!!card&&!menuOpen&&!document.body.classList.contains('yt-on')&&card.getBoundingClientRect().bottom+scrollY<=innerHeight-dock.offsetHeight;
+ if(fits&&!root.classList.contains('no-scroll'))scrollTo(0,0);
+ root.classList.toggle('no-scroll',fits);
+}
+addEventListener('resize',fitPrayer);document.fonts?.ready.then(fitPrayer);
+new MutationObserver(fitPrayer).observe($('#app'),{childList:true});
+new MutationObserver(fitPrayer).observe(document.body,{attributes:true,attributeFilter:['class']});
 addEventListener('resize',fitVerse);document.fonts?.ready.then(fitVerse);
 // Visitors see the same first screen, with a sample tree; signing up is asked only when they start.
 const SAMPLE_DAYS=18;
@@ -357,8 +369,14 @@ function askWhichIsMe(id){
  const g=groups.find(x=>x.id===id);if(!g||g.leader_id===user.id||selected!==id)return;
  const likely=maybeMe(), rest=allCards.filter(c=>claimable(c)&&c.name!==NO_NAME&&!canEditCard(c)&&!likely.includes(c)), list=[...likely,...rest];
  if(!list.length)return;
- modal(`<p class="ask-hello">${esc(profile.display_name)}님, 반가워요</p><h2>이 중에 내가 있나요?</h2><p>${esc(g.name)}에 적혀 있는 이름이에요.</p><div class="link-list pick-one">${list.map(c=>nameChoice({id:c.id,name:c.name,texts:c.prayers.map(p=>p.content),likely:likely.includes(c)})).join('')}<label><input type="radio" name="which" value=""><span><strong>여기 없어요</strong></span></label></div><p class="hint">내 이름을 고르면 나와 연결돼요. 그룹장도 알 수 있어요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn" id="which-next" data-do="close" disabled>다음</button></div>`);
+ modal(`<p class="ask-hello">${esc(profile.display_name)}님, 반가워요</p><h2>이 중에 내가 있나요?</h2><p>${esc(g.name)}에 적혀 있는 이름이에요.</p><div class="link-list pick-one">${list.map(c=>nameChoice({id:c.id,name:c.name,texts:c.prayers.map(p=>p.content),likely:likely.includes(c)})).join('')}</div><p class="hint">내 이름을 고르면 나와 연결돼요. 그룹장도 알 수 있어요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn" id="which-next" data-do="close" disabled>다음</button><button type="button" class="btn secondary" data-do="add-me">없어요, 새로 추가할게요</button></div>`);
  $('#modal .modal-back').classList.add('ask-me');askedAt=Date.now();
+}
+// Not written there yet: my own topic is added, shown to this group only until I choose otherwise.
+function addMe(group){
+ close();
+ editPrayers(prayers.length>0,[{content:'',scope:'groups',pick:[group]}]);unsaved=false;
+ scrollTo(0,0);[...document.querySelectorAll('.batch-text')].at(-1)?.focus();
 }
 // The leader linked a written card with me: asked as soon as the app opens, over whichever screen is there.
 async function askOffer(){
@@ -521,7 +539,7 @@ function editPrayers(all,extra=[]) {
  prayerEditor = `<section class="prayer-edit-screen">
   ${all?editBar('나의 기도제목 수정','<button type="button" class="header-icon" data-do="my-links" aria-label="연결된 카드">☰</button>'):editBar('기도제목 쓰기')}
   <form id="prayer-form" data-editor class="card live-prayers">
-   <div id="rows">${all && (prayers.length||extra.length) ? [...bySection(prayers).values()].flat().map(p=>row(p)).join('')+extra.map(p=>row(p)).join('') : row()}</div>
+   <div id="rows">${[...(all?[...bySection(prayers).values()].flat():[]),...extra].map(p=>row(p)).join('')||row()}</div>
    <button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button>
    <p class="hint">전체 공개는 내가 속한 모든 그룹, 그룹 공개는 고른 그룹, 비공개는 나만 볼 수 있어요. ×로 뺀 기도제목은 기도 히스토리에 남아요.</p>
    <p id="form-error" class="app-notice" role="alert"></p>
@@ -821,14 +839,47 @@ function groupMenu(g){
  modal(`${head(g.name)}<div class="group-actions">${item('group-people','그룹 리스트 보기')}${canInvite(g)?item('invite','초대하기'):''}${canRename(g)?item('group-rename','이름 바꾸기'):''}</div>${canRename(g)?'':`<p class="hint">${g.name===MY_LIST?'나만 보는 리스트라 초대하거나 이름을 바꿀 수 없어요.':'이름 바꾸기는 그룹장만 할 수 있어요.'}</p>`}`);
 }
 // Everyone in one group: who has joined, and who is still only a card someone wrote.
+// Who is in the group and what each one shows here, as far as I can see it. Only a card I wrote in a group I lead can be changed.
+let peopleCards=new Map();
+const SEE={groups:'그룹원과 함께',private:'나만 보기'};
+function mySharing(g){
+ if(!prayers.length)return ['private','기도제목 쓰기'];
+ const here=prayers.filter(p=>p.scope==='common'||(p.scope==='groups'&&shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)));
+ if(!here.length)return ['private','나만 보기'];
+ if(here.length<prayers.length)return ['groups',`${prayers.length}개 중 ${here.length}개 공개`];
+ return here.every(p=>p.scope==='common')?['common','전체 공개']:['groups','그룹 공개'];
+}
 async function showPeople(g){
- const [names,view]=await Promise.all([client.rpc('group_member_names',{target:g.id}),client.rpc('group_prayer_view',{target:g.id})]);
- if(names.error||view.error)throw names.error||view.error;
- const joined=names.data.filter(x=>x.member_id!==user.id).map(x=>({id:x.member_id,name:nicknames.get(x.member_id)||x.member_name,linked:true})), ids=new Set(joined.map(x=>x.id));
- const written=new Map(view.data.filter(x=>x.is_manual&&x.member_name!==NO_NAME&&!ids.has(links.get(x.member_id))&&links.get(x.member_id)!==user.id).map(x=>[x.member_id,{name:nicknames.get(x.member_id)||x.member_name,linked:links.has(x.member_id)}]));
- const all=[...joined,...written.values()], on=all.filter(x=>x.linked), off=all.filter(x=>!x.linked);
- const part=(title,list,cls,mark)=>list.length?`<h3>${title} <small>${list.length}명</small></h3><ul class="${cls}">${list.map(x=>`<li><span>${esc(x.name)}</span>${mark}</li>`).join('')}</ul>`:'';
- modal(`${head(g.name)}<div class="people">${part('연결된 친구',on,'on',LINKED)}${part('아직 연결 안 됨',off,'off','<small>연결 안 됨</small>')}${all.length?'':'<p>아직 아무도 없어요.</p>'}</div>${canInvite(g)?`<div class="form-actions"><button class="btn" type="button" data-do="invite" data-id="${esc(g.id)}">초대하기</button></div>`:''}`);
+ const [names,found]=await Promise.all([client.rpc('group_member_names',{target:g.id}),withEveryCard(()=>allCards)]);
+ if(names.error)throw names.error;
+ const own=g.id===myList()?.id, here=found.filter(c=>c.groupIds.includes(g.id)||c.mineIn?.includes(g.id)), cardsHere=here.filter(c=>c.manual&&links.get(c.id)!==user.id);
+ const joined=names.data.filter(x=>x.member_id!==user.id), ids=new Set(joined.map(x=>x.member_id));
+ const leads=g.leader_id===user.id, label=(scope,text)=>`<span class="scope-pill ${scope}">${SCOPE_ICONS[scope]}${esc(text)}</span>`;
+ const see=c=>{
+  if(own)return c.sharedWith.length?label('groups',groupNames(c.sharedWith)):label('private',SEE.private);
+  const scope=c.sharedWith.includes(g.id)?'groups':'private';
+  if(!leads||!canEditCard(c))return label(scope,SEE[scope]);
+  return `<select class="see" data-card="${esc(c.id)}" data-group="${esc(g.id)}" aria-label="${esc(c.name)} 카드를 볼 사람">${Object.entries(SEE).map(([k,t])=>`<option value="${k}" ${k===scope?'selected':''}>${t}</option>`).join('')}</select>`;
+ };
+ peopleCards=new Map(cardsHere.map(c=>[c.id,c]));
+ const on=[...joined.map(x=>{const mine=cardsHere.find(c=>links.get(c.id)===x.member_id);
+  return [nicknames.get(x.member_id)||x.member_name,here.some(c=>!c.manual&&c.id===x.member_id)?label('groups',SEE.groups):mine?see(mine):'<small>공유한 기도제목 없음</small>',x.member_id]}),
+  ...cardsHere.filter(c=>links.has(c.id)&&!ids.has(links.get(c.id))).map(c=>[c.name,see(c)])];
+ const off=cardsHere.filter(c=>!links.has(c.id)&&c.name!==NO_NAME).map(c=>[c.name,see(c)]);
+ const part=(title,list,mark)=>list.length?`<h3>${title} <small>${list.length}명</small></h3><ul>${list.map(([name,right,member])=>leads&&member?`<li><div class="who">${esc(name)}${mark}<div class="sees">${right}</div></div><button type="button" class="put-out" data-do="put-out" data-id="${esc(member)}" data-group="${esc(g.id)}" data-name="${esc(name)}">내보내기</button></li>`:`<li><span class="who">${esc(name)}${mark}</span>${right}</li>`).join('')}</ul>`:'';
+ const [scope,text]=mySharing(g);
+ modal(`${head(g.name)}<div class="people">${own?'':`<ul><li><span class="who">나</span><button type="button" class="see-me" data-do="people-me" data-id="${esc(g.id)}">${label(scope,text)}</button></li></ul>`}${part('연결된 친구',on,LINKED)}${part('아직 연결 안 됨',off,'')}${on.length||off.length?'':'<p>아직 아무도 없어요.</p>'}</div><p class="hint" id="form-error" role="alert"></p>${canInvite(g)?`<div class="form-actions"><button class="btn" type="button" data-do="invite" data-id="${esc(g.id)}">초대하기</button></div>`:''}`);
+}
+// Only the leader; the person leaves this group, and nothing that person wrote is deleted.
+function askPutOut(g,id,name){
+ modal(`${head('그룹에서 내보낼까요?')}<p><b>${esc(name)}</b>님이 <b>${esc(g.name)}</b>에서 빠지고, 이 그룹의 기도제목을 볼 수 없어요.</p><p class="hint">계정과 기도제목은 지워지지 않아요. 초대 링크나 코드가 있으면 다시 들어올 수 있어요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="group-people" data-id="${esc(g.id)}">취소</button><button type="button" class="btn leave-yes" data-do="put-out-yes" data-id="${esc(id)}" data-group="${esc(g.id)}">내보내기</button></div>`);
+}
+async function changeSee(menu){
+ const g=groups.find(x=>x.id===menu.dataset.group), card=peopleCards.get(menu.dataset.card), was=menu.value==='groups'?'private':'groups', at=$('.people').scrollTop;
+ document.querySelectorAll('.people .see').forEach(x=>x.disabled=true);$('#form-error').textContent='';
+ const open=()=>menu.isConnected;
+ try{await setViewers(card,g.id,menu.value==='groups');await load();if(!open())return;await showPeople(g);$('.people').scrollTop=at}
+ catch{if(!open())return;menu.value=was;document.querySelectorAll('.people .see').forEach(x=>x.disabled=false);$('#form-error').textContent='바꾸지 못했어요. 다시 시도해 주세요.'}
 }
 function askGroupName(g){modal(`${head('그룹 이름 바꾸기')}<form id="group-name-form" data-id="${esc(g.id)}"><label class="field" for="group-name">그룹 이름</label><input class="input" id="group-name" required maxlength="100" value="${esc(g.name)}"><p class="hint">그룹원에게도 바뀐 이름으로 보여요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button class="btn">저장</button></div></form>`)}
 function pickInviteGroup() {
@@ -1003,6 +1054,10 @@ document.addEventListener('click',async e=>{
  else if(act==='claim-ask')askClaim(b.dataset.id);
  else if(act==='claim-no'){notSame.push(pairKey(b.dataset.id,user.id));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}close();render()}
  else if(act==='offer-no'){b.disabled=true;const {error}=await client.rpc('decline_card',{manual:b.dataset.id});if(error)throw error;offers.delete(b.dataset.id);notSame.push(pairKey(b.dataset.id,user.id));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}close();await askOffer()}
+ else if(act==='put-out'){const g=groups.find(x=>x.id===b.dataset.group);if(g)askPutOut(g,b.dataset.id,b.dataset.name)}
+ else if(act==='put-out-yes'){b.disabled=true;const {error}=await client.rpc('remove_group_member',{target:b.dataset.group,person:b.dataset.id});if(error)throw error;await load();await showPeople(groups.find(x=>x.id===b.dataset.group))}
+ else if(act==='add-me')addMe(selected);
+ else if(act==='people-me'){if(prayers.length){close();editPrayers(true);scrollTo(0,0)}else addMe(b.dataset.id)}
  else if(act==='claim-yes'){b.disabled=true;if(b.dataset.group&&selected!==b.dataset.group)await openPrayer(b.dataset.group);const {data,error}=await client.rpc('claim_card',{manual:b.dataset.id});if(error)throw error;if(data==='ok'&&$('#prayer-form')){await refreshClaims();await bringIntoForm(b.dataset.id)}else if(data==='ok'){await afterClaim('u:'+user.id);const extra=writtenForMe(b.dataset.id);if(extra.length){await bring(extra,b.dataset.id);editPrayers(true);scrollTo(0,0)}}else{b.disabled=false;$('#form-error').textContent=data==='taken'?'다른 분이 이미 본인으로 연결한 카드예요.':'이 그룹에서는 이미 다른 카드가 나로 연결돼 있어요.'}}
  else if(act==='guide-go')turnGuide(Number(b.dataset.step));
  else if(act==='guide-skip'){markGuideSeen();askLogin()}
@@ -1070,7 +1125,7 @@ document.addEventListener('submit',async e=>{
   // A topic taken out leaves every card and stays in my history.
   if(dropped.length){await putAway(dropped);f.dataset.removed='[]'}
   const replace=f.dataset.mode==='replace';if(replace&&prayers.length)await putAway(prayers.map(p=>p.id));
-  await load();if(selected)await loadCards(selected,cards[cardIndex]?.key);closeEditor(replace?'새 기도제목으로 업데이트했어요.':'내 기도제목을 저장했어요.');
+  const had=cards.some(c=>c.id===user.id);await load();if(selected)await loadCards(selected,had?cards[cardIndex]?.key:'u:'+user.id);closeEditor(replace?'새 기도제목으로 업데이트했어요.':'내 기도제목을 저장했어요.');
  }
  }catch(error){const message=error.message?.includes('확인')||error.message?.includes('입력')?error.message:'저장하지 못했어요. 다시 시도해 주세요.';const formError=f.querySelector('#form-error');if(formError)formError.textContent=message;else notice(message)}finally{if(button)button.disabled=false}
 });
@@ -1095,4 +1150,5 @@ document.addEventListener('touchstart',e=>{guideFrom=e.target.closest('#guide')?
 document.addEventListener('touchend',e=>{if(!guideFrom||!$('#guide'))return;const dx=e.changedTouches[0].clientX-guideFrom[0], dy=e.changedTouches[0].clientY-guideFrom[1];guideFrom=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)turnGuide(dx<0?1:-1)},{passive:true});
 // Choosing a name only marks it; the button below goes on.
 document.addEventListener('change',e=>{if(e.target.name!=='which')return;const next=$('#which-next');next.disabled=false;next.dataset.do=e.target.value?'claim-yes':'close';next.dataset.id=e.target.value;$('#form-error').textContent=''});
+document.addEventListener('change',e=>{if(e.target.matches('.people .see'))changeSee(e.target)});
 document.addEventListener('change',e=>{if(e.target.id==='leave-ok')$('#leave-yes').disabled=!e.target.checked});
