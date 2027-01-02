@@ -116,8 +116,8 @@ const claimHint=c=>`<button class="same-hint" data-do="claim-ask" data-id="${esc
 function writtenView(card){
  if(card.id===user.id)return '';
  if(card.manual)return maybeMe().includes(card)?claimHint(card):'';
- const extra=missing(card.prayers,card.written);
- return (extra.length?`<section class="written"><h3>내가 적은 기도제목</h3>${prayerList(extra)}</section>`:'')+lookalikes(card).map(c=>`<button class="same-hint" data-do="link-ask" data-a="${esc(c.id)}" data-b="${esc(card.id)}">내가 적은 ‘${esc(c.name)}’ 카드와 같은 사람인가요? ›</button>`).join('');
+ // What the person wrote is the one version to pray with; what I wrote before stays in my card, under 기도 카드 정리.
+ return lookalikes(card).map(c=>`<button class="same-hint" data-do="link-ask" data-a="${esc(c.id)}" data-b="${esc(card.id)}">내가 적은 ‘${esc(c.name)}’ 카드와 같은 사람인가요? ›</button>`).join('');
 }
 const scopeIcon=path=>`<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 const SCOPE_ICONS={common:scopeIcon('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),groups:scopeIcon('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-4 3-6 6.5-6s6.5 2 6.5 6M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.4c2.200 .8 3.5 2.700 3.5 5.600"/>'),private:scopeIcon('<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>')};
@@ -353,9 +353,11 @@ async function loadHomes(ids){
  return new Map(data.map(x=>[x.id,x.group_id]));
 }
 function setPlaced(rows){placed=new Map();for(const x of rows)placed.set(x.manual_id,[...new Set([...(placed.get(x.manual_id)||[]),x.group_id])])}
+let byClaim=new Map(); // Links that come only from the person's own yes; the group leader sees one card for them too.
 function setClaims(rows){
+ for(const [id,member] of byClaim)if(links.get(id)===member)links.delete(id);byClaim=new Map();
  for(const [id,c] of claims)if(c.mine&&links.get(id)===user.id)links.delete(id);
- claims=new Map(rows.map(x=>[x.manual_id,x]));for(const [id,c] of claims)if(c.mine)links.set(id,user.id);
+ claims=new Map(rows.map(x=>[x.manual_id,x]));for(const [id,c] of claims)if(c.mine)links.set(id,user.id);else if(c.claimer_id&&!links.has(id)&&!notSame.includes(pairKey(id,c.claimer_id))){links.set(id,c.claimer_id);byClaim.set(id,c.claimer_id)}
 }
 const setOffers=rows=>{offers=new Map((rows||[]).map(x=>[x.manual_id,x]))};
 // What I call someone comes first: the name I changed, then the name on the card I wrote, and only then the name that person chose.
@@ -1228,7 +1230,8 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('change',e=>{const menu=e.target.closest?.('.import-kind select');if(!menu)return;const i=Number(menu.dataset.index),item=importItems[i];if(menu.value==='mine'){markMine(i,!item.mine);return}if(menu.value==='fresh')item.fresh=!item.fresh;else if(menu.value==='solo')item.solo=!item.solo;else if(menu.value==='skip')dropLine(i);else item.kind=menu.value;showImport();remember();$(`.import-kind select[data-index="${i}"]`)?.focus({preventScroll:true})});
 document.addEventListener('input',e=>{if(e.target.id==='import-text'){importItems=parseList(e.target.value);showImport();remember('text')}});
-let start=null;document.addEventListener('touchstart',e=>{if(e.target.closest('#personCard,.card-top'))start=[e.changedTouches[0].clientX,e.changedTouches[0].clientY]},{passive:true});document.addEventListener('touchend',e=>{if(!start)return;let dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.3)document.querySelector(dx<0?'[data-do=next]':'[data-do=previous]')?.click()},{passive:true});
+let start=null;// Anywhere on the prayer screen, the empty space too; not on the buttons, the player or a window.
+document.addEventListener('touchstart',e=>{start=null;if($('#personCard')&&e.touches.length===1&&!$('#modal').innerHTML&&!e.target.closest('button,a,input,select,textarea,iframe,.pray-dock,.group-menu'))start=[e.changedTouches[0].clientX,e.changedTouches[0].clientY]},{passive:true});document.addEventListener('touchend',e=>{if(!start)return;let dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.3)document.querySelector(dx<0?'[data-do=next]':'[data-do=previous]')?.click()},{passive:true});
 
 // The box of a topic grows with what is written, so all of it stays in sight.
 const GROWS='.batch-text,#manual-prayers,#paste-text,#import-text';
