@@ -254,9 +254,6 @@ html{-webkit-text-size-adjust:100%;touch-action:manipulation}
 .order-list button{flex:none;width:40px;height:44px;border:0;border-radius:10px;background:#f1f5ee;color:#35584a;font-size:14px}
 .order-list .is-group button{background:#fff}
 .order-list button:disabled{opacity:.3}
-.rewrite{margin-top:16px;padding:18px}
-.rewrite p{margin:6px 0 14px;font-size:14px;color:#71827a;line-height:1.55}
-.rewrite .btn{width:100%}
 .group-actions button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font-size:16px;text-align:left}
 .group-actions button:last-child{border-bottom:0}
 .people{max-height:52vh;overflow:auto}
@@ -494,3 +491,7 @@ html.no-scroll{overflow:hidden;overscroll-behavior:none}
 .paste-all .btn{width:100%;min-height:50px;margin-top:12px}
 .paste-all p{margin:0 0 12px;color:#45594e;font-size:15px;line-height:1.55;text-align:center}
 .paste-all .btn:disabled{background:#d9e0d8;color:#7f9084;opacity:1}
+.start-over{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+.start-over p{margin:0;color:#5f7367;font-size:14px;line-height:1.5}
+.start-over button{flex:none;min-height:44px;padding:0 16px;border:1px solid #b9c5b6;border-radius:12px;background:#fff;color:#2f4f41;font-size:15px;font-weight:600}
+#import-text{max-height:60vh;overflow:hidden auto}

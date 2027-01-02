@@ -564,13 +564,12 @@ function editPrayers(all,extra=[]) {
  prayerEditor = `<section class="prayer-edit-screen">
   ${all?editBar('나의 기도제목 수정','<button type="button" class="header-icon" data-do="my-links" aria-label="연결된 카드">☰</button>'):editBar('기도제목 쓰기')}
   <form id="prayer-form" data-editor class="card live-prayers">
-   ${WRITE_TABS}<div id="rows">${[...(all?[...bySection(prayers).values()].flat():[]),...extra].map(p=>row(p)).join('')||row()}</div>
+   ${WRITE_TABS}${all&&prayers.length?'<div class="start-over"><p>고치거나 더 써도 되고,<br>모두 새로 써도 돼요.</p><button type="button" data-do="rewrite">새로 쓰기</button></div>':''}<div id="rows">${[...(all?[...bySection(prayers).values()].flat():[]),...extra].map(p=>row(p)).join('')||row()}</div>
    <button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button>
    <p class="hint">전체 공개는 내가 속한 모든 그룹, 그룹 공개는 고른 그룹, 비공개는 나만 볼 수 있어요. ×로 뺀 기도제목은 기도 히스토리에 남아요.</p>
    <p id="form-error" class="app-notice" role="alert"></p>
    <div class="form-actions"><button class="btn">저장</button></div>
   </form>
-  ${all && prayers.length ? `<section class="card rewrite"><strong>기도제목이 바뀌었나요?</strong><p>지금 기도제목은 기도 히스토리에 남기고, 빈 화면에서 새로 써요.</p><button type="button" class="btn secondary" data-do="rewrite">처음부터 새로 쓰기</button></section>` : ''}
  </section>`;
  render();
  $('#app h1').focus();
@@ -1000,7 +999,8 @@ document.addEventListener('click',async e=>{
  }
  else if(act==='seed-history'){seedHistory=null;render();await loadSeedHistory()}
  else if(act==='pick-invite')pickInviteGroup();
- else if(act==='rewrite')rewritePrayers();
+ else if(act==='rewrite'&&unsaved)modal(`${head('새로 쓸까요?')}<p>지금 고친 내용은 저장되지 않아요.</p><div class="form-actions"><button type="button" class="btn secondary" data-do="rewrite-yes">새로 쓰기</button><button type="button" class="btn" data-do="close">계속 쓰기</button></div>`);
+ else if(act==='rewrite'||act==='rewrite-yes'){close();rewritePrayers()}
  else if(act==='add-row'){const next=addRowAfter($('#rows').lastElementChild);openToAll(next);next.querySelector('.batch-text').focus()}
  else if(act==='group-more'){const g=groups.find(x=>x.id===b.dataset.id);if(g)groupMenu(g)}
  else if(act==='group-people'){const g=groups.find(x=>x.id===b.dataset.id);if(g){b.disabled=true;await showPeople(g)}}
@@ -1020,7 +1020,7 @@ document.addEventListener('click',async e=>{
  else if(act==='twin-yes'){document.querySelectorAll('.organize-list input').forEach(x=>{x.checked=[b.dataset.a,b.dataset.b].includes(x.value)});countPicked();askOrganize('merge')}
  else if(/^organize-(group|merge|split|mine)$/.test(act))askOrganize(act.slice(9));
  else if(act==='text-size'){if(menuOpen){menuOpen=false;render()}pickTextSize()}
- else if(act==='text-size-set'){setTextSize(b.dataset.size);pickTextSize()}
+ else if(act==='text-size-set'){setTextSize(b.dataset.size);growAll();pickTextSize()}
  else if(act==='edit-manual'){const card=cards[cardIndex];if(card&&canEditCard(card))editManual(card)}
  else if(act==='row-move'){
   // The page moves along, so the same button stays under the finger.
@@ -1170,8 +1170,8 @@ document.addEventListener('input',e=>{if(e.target.id==='import-text'){importItem
 let start=null;document.addEventListener('touchstart',e=>{if(e.target.closest('#personCard,.card-top'))start=[e.changedTouches[0].clientX,e.changedTouches[0].clientY]},{passive:true});document.addEventListener('touchend',e=>{if(!start)return;let dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.3)document.querySelector(dx<0?'[data-do=next]':'[data-do=previous]')?.click()},{passive:true});
 
 // The box of a topic grows with what is written, so all of it stays in sight.
-const GROWS='.batch-text,#manual-prayers,#paste-text';
-function grow(el){if(!el.offsetParent)return;const at=scrollY;el.style.height='auto';el.style.height=el.scrollHeight+el.offsetHeight-el.clientHeight+'px';if(scrollY!==at)scrollTo(0,at)}
+const GROWS='.batch-text,#manual-prayers,#paste-text,#import-text';
+function grow(el){if(!el.offsetParent)return;const at=scrollY;el.style.height='auto';el.style.height=el.scrollHeight+el.offsetHeight-el.clientHeight+1+'px';if(scrollY!==at)scrollTo(0,at)}
 const growAll=()=>document.querySelectorAll(GROWS).forEach(grow);
 document.addEventListener('input',e=>{
  if(!e.target.matches(GROWS))return;grow(e.target);
@@ -1181,6 +1181,8 @@ document.addEventListener('input',e=>{
 });
 new MutationObserver(growAll).observe($('#app'),{childList:true,subtree:true});
 addEventListener('resize',growAll);document.fonts?.ready.then(growAll);
+// Korean letters arrive in parts, after the text is already drawn, and can make it longer.
+document.fonts?.addEventListener?.('loadingdone',growAll);
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'&&e.target.matches('.batch-text')&&!e.shiftKey){e.preventDefault();if(e.target.value.trim())addRowAfter(e.target.closest('.batch-row')).querySelector('.batch-text').focus()}});
 // The numbers are drawn by the page, so a copy would lose them: two or more topics are copied as "1. …", under the name if it is selected too.
 document.addEventListener('copy',e=>{
