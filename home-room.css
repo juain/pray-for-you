@@ -525,3 +525,13 @@ html.hold-top{overflow:hidden}
 .people .acts button{width:calc(var(--side)/2 - 3px);padding:0}
 .people li .who>small,.people li .sees small{font-size:13px}
 .people li>.scope-pill,.people li .sees .scope-pill{font-size:14px}
+/* 순서 바꾸기: 그룹을 펼치면 그 안의 사람 순서 */
+.order-list .is-group{flex-wrap:wrap}
+.order-list .order-open{width:auto;height:auto;min-height:34px;margin-top:5px;padding:0 11px;border:1px solid #b9cbb9;border-radius:10px;background:#fff;font-size:13px;font-weight:600}
+.order-open::after{content:"";display:inline-block;width:6px;height:6px;margin:0 1px 3px 8px;border:solid #6c8574;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.order-open[aria-expanded=true]::after{margin-bottom:-1px;transform:rotate(225deg)}
+.order-people{flex:0 0 100%;min-width:0;max-width:100%;box-sizing:border-box;margin:4px 0 0;padding:0 0 0 8px;list-style:none}
+.order-people[hidden]{display:none}
+.order-list .order-people li{margin-bottom:6px;border-radius:12px}
+.order-list .order-people li:last-child{margin-bottom:2px}
+.order-list .order-people li button{background:#f1f5ee}
