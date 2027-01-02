@@ -23,6 +23,12 @@ let archived=[]; // My topics that a newly written set replaced; kept for the hi
 let savedOrder=[]; // The user's own order: groups and cards that are in no group.
 let listKey=null, showGroups=false, openTicket=0, importItems=[];
 const myList=()=>groups.find(g=>g.leader_id===user.id&&g.name===MY_LIST);
+// My own topics are always on my screen, so my private list is no group to show them to: a topic shared with it alone is private.
+function dropListShares(){
+ const list=myList()?.id, had=new Set(shares.filter(s=>s.group_id===list).map(s=>s.prayer_id));if(!had.size)return;
+ shares=shares.filter(s=>s.group_id!==list);
+ for(const p of prayers)if(p.scope==='groups'&&had.has(p.id)&&!shares.some(s=>s.prayer_id===p.id))p.scope='private';
+}
 const canInvite=g=>g.name!==MY_LIST; // Any member may invite; the private list is for me alone.
 const canRename=g=>g.leader_id===user.id&&g.name!==MY_LIST; // The private list is found by its name, so that name stays.
 // A card I entered lives in one group (home) and may also be shown in others.
@@ -304,7 +310,7 @@ async function load(){
  const [kept,offered,claimed,cardNicks,linked,nicks,order,pr,gs,ps,sh,hist] = await Promise.all([client.from('my_card_groups').select('manual_id,group_id').eq('owner_id',user.id),client.rpc('card_offers_seen'),client.rpc('card_claims_seen'),client.from('manual_nicknames').select('manual_id,name').eq('owner_id',user.id),client.from('member_links').select('manual_id,member_id').eq('owner_id',user.id),client.from('member_nicknames').select('member_id,name').eq('owner_id',user.id),client.from('prayer_group_order').select('group_ids').eq('user_id',user.id).maybeSingle(),client.from('profiles').select('display_name').eq('id',user.id).maybeSingle(),client.from('groups').select('id,name,leader_id').order('name'),client.from('prayers').select('id,owner_id,content,scope,urgent,updated_at,answered,archived_at,position').eq('owner_id',user.id).order('position',{ascending:true,nullsFirst:false}).order('urgent',{ascending:false}).order('updated_at',{ascending:false}),client.from('prayer_shares').select('prayer_id,group_id'),client.from('prayer_monthly_history').select('prayer_id,month,content,urgent,scope').eq('owner_id',user.id).order('month',{ascending:false})]);
  if(pr.error||gs.error||ps.error||sh.error||hist.error) throw new Error('load failed');
  if(user?.id!==actor)return;
- profile=profileOf(pr.data);nicknames=new Map([...(nicks.data||[]).map(x=>[x.member_id,x.name]),...(cardNicks.data||[]).map(x=>[x.manual_id,x.name])]);links=new Map((linked.data||[]).map(x=>[x.manual_id,x.member_id]));setClaims(claimed.data||[]);setOffers(offered.data);setPlaced(kept.data||[]);groups=gs.data;savedOrder=order.data?.group_ids||[];groups=sortGroups(groups,savedOrder,myList()?.id);prayers=ps.data.filter(p=>!p.archived_at);archived=ps.data.filter(p=>p.archived_at);shares=sh.data;historyRows=hist.data;await loadProgress();
+ profile=profileOf(pr.data);nicknames=new Map([...(nicks.data||[]).map(x=>[x.member_id,x.name]),...(cardNicks.data||[]).map(x=>[x.manual_id,x.name])]);links=new Map((linked.data||[]).map(x=>[x.manual_id,x.member_id]));setClaims(claimed.data||[]);setOffers(offered.data);setPlaced(kept.data||[]);groups=gs.data;savedOrder=order.data?.group_ids||[];groups=sortGroups(groups,savedOrder,myList()?.id);prayers=ps.data.filter(p=>!p.archived_at);archived=ps.data.filter(p=>p.archived_at);shares=sh.data;dropListShares();historyRows=hist.data;await loadProgress();
 }
 async function loadProgress() {
  const [results, stampCount, garden, light, equipment] = await Promise.all([
@@ -531,17 +537,34 @@ const savedState=p=>rowState({text:p.content,scope:p.scope,urgent:p.urgent,group
 // A heading is typed apart from the topic and stored in front of it as '[heading] '.
 const rowText=x=>{const text=x.querySelector('.batch-text').value.trim(), section=x.querySelector('.batch-section')?.value.replace(/[\[\]\n]/g,'').trim();return section&&text?`[${section}] ${text}`:text};
 async function savePrayerOrder(ids){if(ids.length){const {error}=await client.rpc('order_my_prayers',{ids});if(error)throw error}}
-function row(p=null){return `<div class="batch-row" data-id="${esc(p?.id||'')}" data-saved="${p?.id?esc(savedState(p)):''}">${p?.from||broughtFrom.get(p?.id)?`<small class="row-from">${esc(p.from||broughtFrom.get(p.id))}에서 가져옴</small>`:''}${splitSection(p?.content||'').section?`<input class="batch-section" maxlength="20" aria-label="소제목" placeholder="소제목 없음" value="${esc(splitSection(p.content).section)}">`:''}<div class="batch-main"><textarea class="batch-text" maxlength="4000" aria-label="기도제목" placeholder="기도제목을 입력하세요">${esc(splitSection(p?.content||'').text)}</textarea><button type="button" class="row-drop" data-do="remove-row" aria-label="이 기도제목 빼기">×</button></div><div class="batch-foot"><select class="batch-scope" aria-label="공유 범위"><option value="common" ${p?.scope==='common'?'selected':''}>전체 공개</option><option value="groups" ${p?.scope==='groups'?'selected':''}>그룹 공개</option><option value="private" ${p?.scope==='private'?'selected':''}>비공개</option></select><label class="urgent-choice"><input class="batch-urgent" type="checkbox" ${p?.urgent?'checked':''}> 긴급</label><button type="button" class="row-remove" data-do="remove-row">삭제</button><span class="row-moves"><button type="button" data-do="row-move" data-step="-1" aria-label="위로">▲</button><button type="button" data-do="row-move" data-step="1" aria-label="아래로">▼</button></span></div><div class="batch-groups" ${p?.scope==='groups'?'':'hidden'}>${groups.map(g=>`<label><input type="checkbox" value="${esc(g.id)}" ${p&&(p.pick?.includes(g.id)||shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id))?'checked':''}> ${esc(g.name)}</label>`).join('')}</div></div>`}
+function row(p=null){return `<div class="batch-row" data-id="${esc(p?.id||'')}" data-saved="${p?.id?esc(savedState(p)):''}">${p?.from||broughtFrom.get(p?.id)?`<small class="row-from">${esc(p.from||broughtFrom.get(p.id))}에서 가져옴</small>`:''}${splitSection(p?.content||'').section?`<input class="batch-section" maxlength="20" aria-label="소제목" placeholder="소제목 없음" value="${esc(splitSection(p.content).section)}">`:''}<div class="batch-main"><textarea class="batch-text" maxlength="4000" aria-label="기도제목" placeholder="기도제목을 입력하세요">${esc(splitSection(p?.content||'').text)}</textarea><button type="button" class="row-drop" data-do="remove-row" aria-label="이 기도제목 빼기">×</button></div><div class="batch-foot"><select class="batch-scope" aria-label="공유 범위"><option value="common" ${p?.scope==='common'?'selected':''}>전체 공개</option><option value="groups" ${p?.scope==='groups'?'selected':''}>그룹 공개</option><option value="private" ${p?.scope==='private'?'selected':''}>비공개</option></select><label class="urgent-choice"><input class="batch-urgent" type="checkbox" ${p?.urgent?'checked':''}> 긴급</label><button type="button" class="row-remove" data-do="remove-row">삭제</button><span class="row-moves"><button type="button" data-do="row-move" data-step="-1" aria-label="위로">▲</button><button type="button" data-do="row-move" data-step="1" aria-label="아래로">▼</button></span></div><div class="batch-groups" ${p?.scope==='groups'?'':'hidden'}>${groups.filter(g=>g.id!==myList()?.id).map(g=>`<label><input type="checkbox" value="${esc(g.id)}" ${p&&(p.pick?.includes(g.id)||shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id))?'checked':''}> ${esc(g.name)}</label>`).join('')||'<small>아직 들어간 그룹이 없어요.</small>'}</div></div>`}
 // A new topic starts open to all my groups; lines pasted at once keep what was chosen for the first.
 function openToAll(el){el.querySelector('.batch-scope').value='common';el.querySelector('.batch-groups').hidden=true}
 function addRowAfter(old){old.insertAdjacentHTML('afterend',row());let next=old.nextElementSibling;next.querySelector('.batch-scope').value=old.querySelector('.batch-scope').value;next.querySelector('.batch-groups').hidden=next.querySelector('.batch-scope').value!=='groups';const selected=new Set([...old.querySelectorAll('.batch-groups input:checked')].map(x=>x.value));for(const box of next.querySelectorAll('.batch-groups input'))box.checked=selected.has(box.value);return next}
+// Two ways to write: one box for each topic, or a whole list at once that is then put into those boxes.
+const WRITE_TABS=`<div class="write-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" data-do="write-one">하나씩 쓰기</button><button type="button" role="tab" aria-selected="false" data-do="write-many">한꺼번에 붙여넣기</button></div><div class="paste-all"><p>메모장에 적어 둔 내 기도제목을<br>한 번에 넣어도 하나씩 정리돼요.</p><textarea class="input" id="paste-text" rows="8" aria-label="기도제목 리스트" placeholder="1. 가족의 건강&#10;2. 직장에서 지혜롭게&#10;3. 자녀의 진로"></textarea><button type="button" class="btn" data-do="write-one" id="paste-go" disabled>기도제목 나누기</button></div>`;
+function writeMode(many){
+ const form=$('#prayer-form'), box=$('#paste-text');
+ if(!many){
+  // Nothing typed there is lost: going back puts it into the boxes.
+  const topics=topicsIn(box.value,form);
+  if(topics.length){
+   const last=$('#rows').lastElementChild, free=!last.dataset.id&&!last.querySelector('.batch-text').value.trim();
+   putTopics(last,topics,free,free?undefined:'common');box.value='';countPasted();
+  }
+ }
+ form.classList.toggle('many',many);
+ for(const b of form.querySelectorAll('[role=tab]'))b.setAttribute('aria-selected',String((b.dataset.do==='write-many')===many));
+ growAll();if(many)box.focus();
+}
+function countPasted(){const n=topicsIn($('#paste-text').value,$('#prayer-form')).length, go=$('#paste-go');go.disabled=!n;go.textContent=n?`기도제목 ${n}개로 나누기`:'기도제목 나누기'}
 // extra: topics someone wrote for me in a group, put in as new lines; nothing is stored until I save.
 function editPrayers(all,extra=[]) {
  unsaved=extra.length>0;menuOpen=false;
  prayerEditor = `<section class="prayer-edit-screen">
   ${all?editBar('나의 기도제목 수정','<button type="button" class="header-icon" data-do="my-links" aria-label="연결된 카드">☰</button>'):editBar('기도제목 쓰기')}
   <form id="prayer-form" data-editor class="card live-prayers">
-   <div id="rows">${[...(all?[...bySection(prayers).values()].flat():[]),...extra].map(p=>row(p)).join('')||row()}</div>
+   ${WRITE_TABS}<div id="rows">${[...(all?[...bySection(prayers).values()].flat():[]),...extra].map(p=>row(p)).join('')||row()}</div>
    <button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button>
    <p class="hint">전체 공개는 내가 속한 모든 그룹, 그룹 공개는 고른 그룹, 비공개는 나만 볼 수 있어요. ×로 뺀 기도제목은 기도 히스토리에 남아요.</p>
    <p id="form-error" class="app-notice" role="alert"></p>
@@ -556,7 +579,7 @@ function editPrayers(all,extra=[]) {
 function rewritePrayers(){
  const first=prayers[0];
  $('#app').innerHTML='';
- openEditor(`<section class="prayer-edit-screen">${editBar('새 기도제목 쓰기')}<form id="prayer-form" data-editor data-mode="replace" class="card live-prayers"><p class="who-sees">업데이트하면 지금 기도제목 ${prayers.length}개는 기도 히스토리로 옮겨지고, 여기 쓴 것만 보여요.</p><div id="rows">${row()}</div><button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button><p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn">업데이트</button></div></form></section>`);
+ openEditor(`<section class="prayer-edit-screen">${editBar('새 기도제목 쓰기')}<form id="prayer-form" data-editor data-mode="replace" class="card live-prayers"><p class="who-sees">업데이트하면 지금 기도제목 ${prayers.length}개는 기도 히스토리로 옮겨지고, 여기 쓴 것만 보여요.</p>${WRITE_TABS}<div id="rows">${row()}</div><button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button><p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn">업데이트</button></div></form></section>`);
  // Open to all my groups; the groups used so far are ticked in case I choose groups instead.
  const el=$('.batch-row');openToAll(el);
  for(const box of el.querySelectorAll('.batch-groups input'))box.checked=shares.some(s=>s.prayer_id===first.id&&s.group_id===box.value);
@@ -1058,6 +1081,7 @@ document.addEventListener('click',async e=>{
  else if(act==='offer-no'){b.disabled=true;const {error}=await client.rpc('decline_card',{manual:b.dataset.id});if(error)throw error;offers.delete(b.dataset.id);notSame.push(pairKey(b.dataset.id,user.id));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}close();await askOffer()}
  else if(act==='put-out'){const g=groups.find(x=>x.id===b.dataset.group);if(g)askPutOut(g,b.dataset.id,b.dataset.name)}
  else if(act==='put-out-yes'){b.disabled=true;const {error}=await client.rpc('remove_group_member',{target:b.dataset.group,person:b.dataset.id});if(error)throw error;await load();await showPeople(groups.find(x=>x.id===b.dataset.group))}
+ else if(act==='write-one'||act==='write-many')writeMode(act==='write-many');
  else if(act==='add-me')addMe(selected);
  else if(act==='people-me'){if(prayers.length){close();editPrayers(true);scrollTo(0,0)}else addMe(b.dataset.id)}
  else if(act==='claim-yes'){b.disabled=true;if(b.dataset.group&&selected!==b.dataset.group)await openPrayer(b.dataset.group);const {data,error}=await client.rpc('claim_card',{manual:b.dataset.id});if(error)throw error;if(data==='ok'&&$('#prayer-form')){await refreshClaims();await bringIntoForm(b.dataset.id)}else if(data==='ok'){await afterClaim('u:'+user.id);const extra=writtenForMe(b.dataset.id);if(extra.length){await bring(extra,b.dataset.id);editPrayers(true);scrollTo(0,0)}}else{b.disabled=false;$('#form-error').textContent=data==='taken'?'다른 분이 이미 본인으로 연결한 카드예요.':'이 그룹에서는 이미 다른 카드가 나로 연결돼 있어요.'}}
@@ -1145,6 +1169,18 @@ document.addEventListener('change',e=>{const menu=e.target.closest?.('.import-ki
 document.addEventListener('input',e=>{if(e.target.id==='import-text'){importItems=parseList(e.target.value);showImport();remember('text')}});
 let start=null;document.addEventListener('touchstart',e=>{if(e.target.closest('#personCard,.card-top'))start=[e.changedTouches[0].clientX,e.changedTouches[0].clientY]},{passive:true});document.addEventListener('touchend',e=>{if(!start)return;let dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.3)document.querySelector(dx<0?'[data-do=next]':'[data-do=previous]')?.click()},{passive:true});
 
+// The box of a topic grows with what is written, so all of it stays in sight.
+const GROWS='.batch-text,#manual-prayers,#paste-text';
+function grow(el){if(!el.offsetParent)return;const at=scrollY;el.style.height='auto';el.style.height=el.scrollHeight+el.offsetHeight-el.clientHeight+'px';if(scrollY!==at)scrollTo(0,at)}
+const growAll=()=>document.querySelectorAll(GROWS).forEach(grow);
+document.addEventListener('input',e=>{
+ if(!e.target.matches(GROWS))return;grow(e.target);
+ // Writing at the end: keep the last line above the keyboard.
+ const view=window.visualViewport, under=e.target.getBoundingClientRect().bottom-(view?view.offsetTop+view.height:innerHeight);
+ if(under>0&&e.target.selectionEnd===e.target.value.length&&!e.target.closest('#modal'))scrollBy(0,under+14);
+});
+new MutationObserver(growAll).observe($('#app'),{childList:true,subtree:true});
+addEventListener('resize',growAll);document.fonts?.ready.then(growAll);
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'&&e.target.matches('.batch-text')&&!e.shiftKey){e.preventDefault();if(e.target.value.trim())addRowAfter(e.target.closest('.batch-row')).querySelector('.batch-text').focus()}});
 // The numbers are drawn by the page, so a copy would lose them: two or more topics are copied as "1. …", under the name if it is selected too.
 document.addEventListener('copy',e=>{
@@ -1162,7 +1198,48 @@ document.addEventListener('copy',e=>{
  const name=part(document.querySelector('.card-top strong'));if(name)lines.unshift(name);
  e.clipboardData.setData('text/plain',lines.join('\n'));e.preventDefault();
 });
-document.addEventListener('paste',e=>{if(!e.target.matches('.batch-text'))return;let text=e.clipboardData.getData('text');let lines=text.split(/\r?\n/).map(x=>x.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);if(lines.length<2)return;e.preventDefault();let old=e.target.closest('.batch-row');e.target.value=lines.shift();for(const line of lines){old=addRowAfter(old);old.querySelector('.batch-text').value=line}});
+// A whole list put into one box becomes one line for each topic. My own name on top is left out; any other name stays, so nothing is lost unseen.
+function topicsIn(text,form){
+ const own=form.id==='manualPrayerForm'?x=>exactly(x,$('#member-name').value):looksMine, out=[];let section='';
+ const list=parseList(text);
+ for(const [i,{kind:was,text:line}] of list.entries()){
+  // '[가정]' above topics is a heading here, not a person.
+  const kind=was==='name'&&!own(line)&&!isName(line)&&list[i+1]?.kind==='prayer'?'section':was;
+  if(kind==='skip'||(kind==='name'&&own(line)))continue;
+  if(kind==='section')section=line.replace(/[[\]]/g,'').slice(0,20);else{if(kind==='name')section='';out.push(section?`[${section}] ${line}`:line)}
+ }
+ return out;
+}
+const before=new WeakMap(); // What a box held before the last input.
+// Puts topics below a row; with `fill` the first one goes into that row itself. Returns the last box.
+function putTopics(at,topics,fill,scope=at.querySelector('.batch-scope').value){
+ const start=at, box=at.querySelector('.batch-text'), pick=[...at.querySelectorAll('.batch-groups input:checked')].map(x=>x.value), rest=[...topics];
+ // A topic with a heading needs a row of its own kind.
+ const swap=fill&&!!splitSection(rest[0]).section;
+ if(fill)box.value=swap?'':rest.shift();
+ for(const content of rest){at.insertAdjacentHTML('afterend',row({content,scope,pick}));at=at.nextElementSibling}
+ if(swap&&!start.dataset.id)start.remove();
+ before.set(box,box.value);return at.querySelector('.batch-text');
+}
+function spread(box,text,replace=false){
+ const topics=topicsIn(text,box.form);if(topics.length<2)return false;
+ const last=putTopics(box.closest('.batch-row'),topics,replace||!box.value.trim());
+ last.focus();last.setSelectionRange(last.value.length,last.value.length);
+ last.dispatchEvent(new Event('input',{bubbles:true}));
+ return true;
+}
+document.addEventListener('input',e=>{if(e.target.id==='paste-text')countPasted()});
+document.addEventListener('paste',e=>{const box=e.target;if(box.matches('.batch-text')&&spread(box,e.clipboardData.getData('text'),box.selectionStart===0&&box.selectionEnd===box.value.length))e.preventDefault()});
+// Some phone keyboards put in the clipboard as typing, without a paste.
+document.addEventListener('focusin',e=>{if(e.target.matches('.batch-text'))before.set(e.target,e.target.value)});
+document.addEventListener('input',e=>{
+ const box=e.target;if(!box.matches('.batch-text'))return;
+ const was=before.get(box)??'', now=box.value;before.set(box,now);
+ if(!/^insert(?!LineBreak)/.test(e.inputType||'')||now.length<=was.length)return;
+ let a=0;while(a<was.length&&was[a]===now[a])a++;let z=0;while(z<was.length-a&&was.at(-1-z)===now.at(-1-z))z++;
+ const added=now.slice(a,now.length-z);if(!/\S\s*\n\s*\S/.test(added))return;
+ box.value=was;if(!spread(box,added))box.value=now;before.set(box,box.value);
+});
 let guideFrom=null;
 document.addEventListener('touchstart',e=>{guideFrom=e.target.closest('#guide')?[e.changedTouches[0].clientX,e.changedTouches[0].clientY]:null},{passive:true});
 document.addEventListener('touchend',e=>{if(!guideFrom||!$('#guide'))return;const dx=e.changedTouches[0].clientX-guideFrom[0], dy=e.changedTouches[0].clientY-guideFrom[1];guideFrom=null;if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3)turnGuide(dx<0?1:-1)},{passive:true});
