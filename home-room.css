@@ -495,3 +495,11 @@ html.no-scroll{overflow:hidden;overscroll-behavior:none}
 .start-over p{margin:0;color:#5f7367;font-size:14px;line-height:1.5}
 .start-over button{flex:none;min-height:44px;padding:0 16px;border:1px solid #b9c5b6;border-radius:12px;background:#fff;color:#2f4f41;font-size:15px;font-weight:600}
 #import-text{max-height:60vh;overflow:hidden auto}
+html.hold-top{overflow:hidden}
+/* 나의 기도제목: 공개 범위는 오른쪽 끝에 */
+.card-top.mine .person-card-head{flex-wrap:wrap}
+.card-top.mine .person-card-head>div:first-child{display:contents}
+.card-top.mine .person-card-head strong{flex:1;min-width:0}
+.card-top.mine .card-sub{order:3;flex:0 0 100%;margin-top:0}
+.card-top.mine .card-sub .scope-pill{margin-left:auto;text-align:right}
+.pray-card .prayer-line .line-controls{justify-self:end;text-align:right}
