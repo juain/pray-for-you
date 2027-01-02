@@ -1144,6 +1144,22 @@ document.addEventListener('input',e=>{if(e.target.id==='import-text'){importItem
 let start=null;document.addEventListener('touchstart',e=>{if(e.target.closest('#personCard,.card-top'))start=[e.changedTouches[0].clientX,e.changedTouches[0].clientY]},{passive:true});document.addEventListener('touchend',e=>{if(!start)return;let dx=e.changedTouches[0].clientX-start[0],dy=e.changedTouches[0].clientY-start[1];start=null;if(Math.abs(dx)>65&&Math.abs(dx)>Math.abs(dy)*1.3)document.querySelector(dx<0?'[data-do=next]':'[data-do=previous]')?.click()},{passive:true});
 
 document.addEventListener('keydown',e=>{if(e.isComposing||e.keyCode===229)return;if(e.key==='Enter'&&e.target.matches('.batch-text')&&!e.shiftKey){e.preventDefault();if(e.target.value.trim())addRowAfter(e.target.closest('.batch-row')).querySelector('.batch-text').focus()}});
+// The numbers are drawn by the page, so a copy would lose them: two or more topics are copied as "1. …", under the name if it is selected too.
+document.addEventListener('copy',e=>{
+ const sel=getSelection();if(!sel.rangeCount||sel.isCollapsed||e.target.closest?.('textarea,input'))return;
+ const all=sel.getRangeAt(0), part=el=>{if(!el||!all.intersectsNode(el))return '';const r=document.createRange();r.selectNodeContents(el);
+  if(all.compareBoundaryPoints(Range.START_TO_START,r)>0)r.setStart(all.startContainer,all.startOffset);
+  if(all.compareBoundaryPoints(Range.END_TO_END,r)<0)r.setEnd(all.endContainer,all.endOffset);return r.toString().trim()};
+ const lines=[];let topics=0;
+ for(const list of document.querySelectorAll('.prayer-lines')){let n=0;for(const li of list.children){
+  const topic=!li.matches('.prayer-section');if(topic)n++;
+  const text=part(topic?li.querySelector('.prayer-line>span'):li);if(!text)continue;
+  if(topic)topics++;lines.push(topic?`${n}. ${text}`:text);
+ }}
+ if(topics<2)return;
+ const name=part(document.querySelector('.card-top strong'));if(name)lines.unshift(name);
+ e.clipboardData.setData('text/plain',lines.join('\n'));e.preventDefault();
+});
 document.addEventListener('paste',e=>{if(!e.target.matches('.batch-text'))return;let text=e.clipboardData.getData('text');let lines=text.split(/\r?\n/).map(x=>x.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean);if(lines.length<2)return;e.preventDefault();let old=e.target.closest('.batch-row');e.target.value=lines.shift();for(const line of lines){old=addRowAfter(old);old.querySelector('.batch-text').value=line}});
 let guideFrom=null;
 document.addEventListener('touchstart',e=>{guideFrom=e.target.closest('#guide')?[e.changedTouches[0].clientX,e.changedTouches[0].clientY]:null},{passive:true});

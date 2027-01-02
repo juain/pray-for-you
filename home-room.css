@@ -472,3 +472,7 @@ html.no-scroll{overflow:hidden;overscroll-behavior:none}
 .code-line label{color:#71827a;font-size:13px}
 .code-line div{display:flex;align-items:center;gap:10px;margin-top:4px}
 .code-line input{flex:1;min-width:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;font-weight:600}
+/* 붙여넣은 기도제목에도 저장된 뒤와 같은 번호 */
+.import-card ul{counter-reset:topic}
+.import-card .import-prayer{counter-increment:topic}
+.import-card .import-prayer::before{content:counter(topic) ".";flex:none;min-width:1.25em;color:#7c9084;font-size:16px;font-variant-numeric:tabular-nums}
