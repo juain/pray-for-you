@@ -504,3 +504,24 @@ html.hold-top{overflow:hidden}
 .card-top.mine .card-sub .scope-pill{margin-left:auto;text-align:right}
 .pray-card .prayer-line .line-controls{justify-self:end;text-align:right}
 #prayer-form .who-sees{margin-bottom:16px;word-break:keep-all}
+.people .acts{display:flex;flex:none;gap:6px}
+.people .put-on{min-height:36px;padding:0 11px;border:1px solid #b9cbb9;border-radius:10px;background:#fff;color:#35584a;font-size:14px;font-weight:600}
+.who-list{max-height:44vh;margin-top:12px;overflow:hidden auto}
+.people li:has(.acts){flex-wrap:wrap;gap:8px 10px;padding:11px 0}
+.people li:has(.acts) .who{display:flex;flex:0 0 100%;align-items:center;justify-content:space-between;gap:10px}
+.people li:has(.acts) .who>span{flex:1}
+.people li:has(.acts) .sees{flex:none;max-width:none;margin:0}
+.people li:has(.acts) .sees .scope-pill{max-width:none;white-space:nowrap}
+.people .acts{width:100%;justify-content:flex-end}
+#modal p:has(+.who-list){word-break:keep-all}
+.people .acts{align-items:center}
+.people li .acts small{flex:1 1 0;min-width:0;color:#71827a;font-size:12.5px;line-height:1.35;word-break:keep-all}
+.people .acts button{flex:none}
+/* 그룹 리스트: 오른쪽 칸은 모두 같은 폭 */
+.people{--side:160px}
+.people .see,.people .see-me{box-sizing:border-box;width:var(--side);flex:none}
+.people .see-me{display:inline-flex;align-items:center;justify-content:center}
+.people li:has(.acts){gap:8px 10px;padding:12px 0}
+.people .acts button{width:calc(var(--side)/2 - 3px);padding:0}
+.people li .who>small,.people li .sees small{font-size:13px}
+.people li>.scope-pill,.people li .sees .scope-pill{font-size:14px}

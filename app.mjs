@@ -402,14 +402,14 @@ async function askOffer(){
  const lines=error?[]:data.filter(x=>x.is_manual&&x.member_id===o.manual_id);
  if(!lines.length||user?.id!==actor||$('#modal').innerHTML||prayerEditor!==null)return;
  const name=lines[0].member_name, where=groups.find(g=>g.id===o.group_id)?.name||'';
- modal(`<h2 class="must-head">같은 사람인가요?</h2><p>그룹장이 <b>‘${esc(name)}’</b> 카드를 <b>${esc(profile.display_name)}</b>님으로 연결했어요.</p><div class="twin-card"><strong>${esc(name)}</strong> <small>${esc(where)}</small>${lines.map(p=>`<p>${esc(p.content)}</p>`).join('')}</div><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="offer-no" data-id="${esc(o.manual_id)}">아니에요</button><button type="button" class="btn" data-do="claim-yes" data-id="${esc(o.manual_id)}" data-group="${esc(o.group_id)}">네, 연결할게요</button></div>`);
- $('#modal .modal-back').classList.add('must'); // One of the two answers, so no × and no closing from outside.
+ modal(`<h2 class="must-head">그룹장이 연결했어요</h2><p><b>‘${esc(name)}’</b> 카드를 <b>${esc(profile.display_name)}</b>님으로 연결했어요.</p><div class="twin-card"><strong>${esc(name)}</strong> <small>${esc(where)}</small>${lines.map(p=>`<p>${esc(p.content)}</p>`).join('')}</div><p class="hint">본인이 아니면 그룹장에게 알려 주세요.</p><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn" data-do="claim-yes" data-offer="1" data-id="${esc(o.manual_id)}" data-group="${esc(o.group_id)}">확인</button></div>`);
+ $('#modal .modal-back').classList.add('must'); // Read first, so no × and no closing from outside.
 }
 async function offerCard(manual,member){
  const {error}=await client.rpc('offer_card',{manual,member});if(error)throw error;
  const {data,error:failed}=await client.rpc('card_offers_seen');if(!failed)setOffers(data);
 }
-const offerNote=c=>claims.has(c.id)?'본인도 연결했어요':!offers.has(c.id)?'':offers.get(c.id).declined?'본인이 아니라고 했어요':'본인에게 물어보는 중이에요';
+const offerNote=c=>claims.has(c.id)?'본인이 확인했어요':!offers.has(c.id)?'':offers.get(c.id).declined?'본인이 아니라고 했어요':'아직 확인 안 했어요';
 // Topics written for me that are not among my own yet, as lines for the edit screen.
 function writtenForMe(id){
  const card=allCards.find(c=>c.manual&&c.id===id);if(!card)return [];
@@ -499,6 +499,12 @@ async function saveLink(manual,member){
  if(error)throw error;
  if(member)links.set(manual,member);else links.delete(manual);
 }
+// The leader takes the link back altogether, also when the person had already said yes. What that person wrote stays.
+async function unlinkCard(manual){
+ await saveLink(manual,null);
+ if(claims.get(manual)?.claimer_id){const {error}=await client.rpc('release_card',{manual});if(error)throw error;claims.delete(manual)}
+ await offerCard(manual,null);
+}
 async function afterLink(member,done){
  await loadCards(selected,'u:'+member);close();
  if($('#organize-form')){const at=scrollY;showOrganize(done);scrollTo(0,at)}else render();
@@ -511,7 +517,7 @@ function pickLink(member){
 function askLink(manual,member){
  const mine=allCards.find(c=>c.manual&&c.id===manual), friend=cards.find(c=>!c.manual&&c.id===member);if(!mine||!friend)return;
  const box=(title,c)=>`<div class="twin-card"><strong>${esc(c.name)}</strong> <small>${title}</small>${c.prayers.map(p=>`<p>${esc(p.content)}</p>`).join('')}</div>`;
- modal(`${head('같은 사람인가요?')}${box('가입한 친구',friend)}${box('내가 적은 카드',mine)}<p class="hint">연결하면 나에게 한 장으로 보여요.${!claims.has(manual)&&mine.groupIds.some(g=>g!==myList()?.id&&friend.groupIds.includes(g))?` ${esc(friend.name)}님이 들어오면 같은 사람인지 물어봐요.`:''} 언제든 다시 풀 수 있어요.</p><div class="form-actions"><button type="button" class="btn secondary" data-do="link-no" data-a="${esc(manual)}" data-b="${esc(member)}">다른 사람</button><button type="button" class="btn" data-do="link-yes" data-a="${esc(manual)}" data-b="${esc(member)}">한 장으로 연결</button></div>`);
+ modal(`${head('같은 사람인가요?')}${box('가입한 친구',friend)}${box('내가 적은 카드',mine)}<p class="hint">연결하면 나에게 한 장으로 보여요.${!claims.has(manual)&&mine.groupIds.some(g=>g!==myList()?.id&&friend.groupIds.includes(g))?` ${esc(friend.name)}님이 들어오면 연결했다고 알려 줘요.`:''} 언제든 다시 풀 수 있어요.</p><div class="form-actions"><button type="button" class="btn secondary" data-do="link-no" data-a="${esc(manual)}" data-b="${esc(member)}">다른 사람</button><button type="button" class="btn" data-do="link-yes" data-a="${esc(manual)}" data-b="${esc(member)}">한 장으로 연결</button></div>`);
 }
 const onlyMe=id=>(placed.get(id)||[]).filter(g=>groups.some(x=>x.id===g));
 async function loadCards(target=selected,keep=null){
@@ -604,7 +610,7 @@ const groupNames=ids=>ids.map(id=>groups.find(g=>g.id===id)?.name).filter(Boolea
 function viewerPick(card){
  const ids=[...new Set([...card.sharedWith,...card.mineIn])];
  return ids.length?`<section class="viewers"><h2>누가 볼 수 있나요?</h2>${ids.map(id=>{const g=groups.find(x=>x.id===id), shared=card.sharedWith.includes(id);
-  return g.leader_id===user.id?`<fieldset data-group="${esc(id)}" data-was="${shared}"><legend>${esc(g.name)}</legend><label><input type="radio" name="see-${esc(id)}" value="1" ${shared?'checked':''}><span>그룹원과 함께</span></label><label><input type="radio" name="see-${esc(id)}" value="" ${shared?'':'checked'}><span>나만 보기</span></label></fieldset>`:`<p class="hint">${esc(g.name)}에 넣어 둔 카드예요. 이 그룹 사람들에게는 보이지 않아요.</p>`}).join('')}</section>`:'';
+  return g.leader_id===user.id?`<fieldset data-group="${esc(id)}" data-was="${shared}"><legend>${esc(g.name)}</legend><label><input type="radio" name="see-${esc(id)}" value="1" ${shared?'checked':''}><span>함께 보기</span></label><label><input type="radio" name="see-${esc(id)}" value="" ${shared?'':'checked'}><span>나만 보기</span></label></fieldset>`:`<p class="hint">${esc(g.name)}에 넣어 둔 카드예요. 이 그룹 사람들에게는 보이지 않아요.</p>`}).join('')}</section>`:'';
 }
 function editManual(card){
  openEditor(`<section class="prayer-edit-screen">${editBar('기도 카드 수정')}<form id="manualPrayerForm" data-editor data-member="${esc(card.id)}" data-group="${esc(card.home)}" data-name="${esc(card.name)}" data-removed="[]" class="card live-prayers"><label class="field" for="member-name">이름 (비워도 돼요)</label><input class="input" id="member-name" maxlength="80" value="${card.name===NO_NAME?'':esc(card.name)}"><div id="rows">${card.prayers.map(p=>row({id:p.prayer_id,content:p.content,urgent:p.urgent,scope:'common'})).join('')}</div><button type="button" class="batch-add" data-do="add-row">+ 항목 추가</button>${viewerPick(card)}<p id="form-error" class="app-notice" role="alert"></p><div class="form-actions"><button class="btn">저장</button></div>${claims.get(card.id)?.claimer_id&&!claims.get(card.id).mine?`<details class="more"><summary>더보기</summary><p class="hint claimed-by">‘${esc(nicknames.get(claims.get(card.id).claimer_id)||claims.get(card.id).claimer_name)}’님이 본인 카드로 연결했어요. <button type="button" class="link" data-do="claim-release" data-id="${esc(card.id)}">연결 풀기</button></p></details>`:''}<button type="button" class="link remove-person" data-do="remove-person">이 카드 삭제</button></form></section>`);
@@ -876,7 +882,7 @@ function groupMenu(g){
 // Everyone in one group: who has joined, and who is still only a card someone wrote.
 // Who is in the group and what each one shows here, as far as I can see it. Only a card I wrote in a group I lead can be changed.
 let peopleCards=new Map();
-const SEE={groups:'그룹원과 함께',private:'나만 보기'};
+const SEE={groups:'함께 보기',private:'나만 보기'};
 function mySharing(g){
  if(!prayers.length)return ['private','기도제목 쓰기'];
  const here=prayers.filter(p=>p.scope==='common'||(p.scope==='groups'&&shares.some(s=>s.prayer_id===p.id&&s.group_id===g.id)));
@@ -897,13 +903,30 @@ async function showPeople(g){
   return `<select class="see" data-card="${esc(c.id)}" data-group="${esc(g.id)}" aria-label="${esc(c.name)} 카드를 볼 사람">${Object.entries(SEE).map(([k,t])=>`<option value="${k}" ${k===scope?'selected':''}>${t}</option>`).join('')}</select>`;
  };
  peopleCards=new Map(cardsHere.map(c=>[c.id,c]));
- const on=[...joined.map(x=>{const mine=cardsHere.find(c=>links.get(c.id)===x.member_id);
-  return [nicknames.get(x.member_id)||x.member_name,here.some(c=>!c.manual&&c.id===x.member_id)?label('groups',SEE.groups):mine?see(mine):'<small>공유한 기도제목 없음</small>',x.member_id]}),
-  ...cardsHere.filter(c=>links.has(c.id)&&!ids.has(links.get(c.id))).map(c=>[c.name,see(c)])];
- const off=cardsHere.filter(c=>!links.has(c.id)&&c.name!==NO_NAME).map(c=>[c.name,see(c)]);
- const part=(title,list,mark)=>list.length?`<h3>${title} <small>${list.length}명</small></h3><ul>${list.map(([name,right,member])=>leads&&member?`<li><div class="who">${esc(name)}${mark}<div class="sees">${right}</div></div><button type="button" class="put-out" data-do="put-out" data-id="${esc(member)}" data-group="${esc(g.id)}" data-name="${esc(name)}">내보내기</button></li>`:`<li><span class="who">${esc(name)}${mark}</span>${right}</li>`).join('')}</ul>`:'';
+ // Cards I may still connect with someone, this group's first.
+ const free=[...new Set([...cardsHere,...found])].filter(c=>c.manual&&canEditCard(c)&&!links.has(c.id)&&c.name!==NO_NAME);
+ peopleFree=member=>free.filter(c=>!claims.has(c.id)||claims.get(c.id).claimer_id===member);
+ const on=[...joined.map(x=>{const mine=found.find(c=>c.manual&&links.get(c.id)===x.member_id)||cardsHere.find(c=>!links.has(c.id)&&claims.get(c.id)?.claimer_id===x.member_id), name=nicknames.get(x.member_id)||x.member_name;
+  return [mine&&/^기도하는 사람 /.test(name)?mine.name:name,here.some(c=>!c.manual&&c.id===x.member_id)?label('groups',SEE.groups):mine?see(mine):'<small>기도제목 없음</small>',x.member_id,mine]}),
+  ...cardsHere.filter(c=>links.has(c.id)&&!ids.has(links.get(c.id))).map(c=>[c.name,see(c),null,c])];
+ const off=cardsHere.filter(c=>!links.has(c.id)&&!ids.has(claims.get(c.id)?.claimer_id)&&c.name!==NO_NAME).map(c=>[c.name,see(c)]);
+ const part=(title,list)=>list.length?`<h3>${title} <small>${list.length}명</small></h3><ul>${list.map(([name,right,member,mine])=>{
+  const who=`${esc(name)}${mine?LINKED:''}`, data=member?`data-id="${esc(member)}" data-group="${esc(g.id)}" data-name="${esc(name)}"`:'';
+  const join=!member?'':mine?canEditCard(mine)?`<button type="button" class="put-on" data-do="people-unlink" data-card="${esc(mine.id)}" ${data}>연결 풀기</button>`:'':peopleFree(member).length?`<button type="button" class="put-on" data-do="people-link" ${data}>연결하기</button>`:'';
+  return leads&&member?`<li><div class="who"><span>${who}</span><div class="sees">${right}</div></div><div class="acts">${mine&&offerNote(mine)?`<small>${offerNote(mine)}</small>`:''}${join}<button type="button" class="put-out" data-do="put-out" ${data}>내보내기</button></div></li>`:`<li><span class="who">${who}</span>${right}</li>`}).join('')}</ul>`:'';
  const [scope,text]=mySharing(g);
- modal(`${head(g.name)}<div class="people">${own?'':`<ul><li><span class="who">나</span><button type="button" class="see-me" data-do="people-me" data-id="${esc(g.id)}">${label(scope,text)}</button></li></ul>`}${part('연결된 친구',on,LINKED)}${part('아직 연결 안 됨',off,'')}${on.length||off.length?'':'<p>아직 아무도 없어요.</p>'}</div><p class="hint" id="form-error" role="alert"></p>${canInvite(g)?`<div class="form-actions"><button class="btn" type="button" data-do="invite" data-id="${esc(g.id)}">초대하기</button></div>`:''}`);
+ modal(`${head(g.name)}<div class="people">${own?'':`<ul><li><span class="who">나</span><button type="button" class="see-me" data-do="people-me" data-id="${esc(g.id)}">${label(scope,text)}</button></li></ul>`}${part('들어온 친구',on)}${part('아직 연결 안 됨',off)}${on.length||off.length?'':'<p>아직 아무도 없어요.</p>'}</div><p class="hint" id="form-error" role="alert"></p>${canInvite(g)?`<div class="form-actions"><button class="btn" type="button" data-do="invite" data-id="${esc(g.id)}">초대하기</button></div>`:''}`);
+}
+// Connects someone who joined with the card I wrote for them, also when they have shared no topic yet.
+let peopleFree=()=>[];
+function askWho(member,group,name){
+ modal(`${head('누구인가요?')}<p><b>${esc(name)}</b>님을 적어 둔 카드를 골라 주세요.</p><div class="link-list pick-one who-list">${peopleFree(member).map(c=>`<label><input type="radio" name="who" value="${esc(c.id)}"><span><strong>${esc(c.name)}</strong><small>${esc(splitSection(c.prayers[0].content).text)}</small></span></label>`).join('')}</div><p class="hint" id="form-error" role="alert"></p><div class="form-actions"><button type="button" class="btn secondary" data-do="group-people" data-id="${esc(group)}">취소</button><button type="button" class="btn" id="who-yes" data-do="people-link-yes" data-id="${esc(member)}" data-group="${esc(group)}" disabled>연결하기</button></div>`);
+}
+document.addEventListener('change',e=>{if(e.target.name==='who')$('#who-yes').disabled=false});
+async function peopleLink(card,member,group){
+ if(member){await saveLink(card,member);await offerCard(card,member)}else await unlinkCard(card);
+ if(selected){await loadCards(selected,cards[cardIndex]?.key);render()}
+ await showPeople(groups.find(x=>x.id===group));
 }
 // Only the leader; the person leaves this group, and nothing that person wrote is deleted.
 function askPutOut(g,id,name){
@@ -1085,17 +1108,19 @@ document.addEventListener('click',async e=>{
  else if(act==='link-ask')askLink(b.dataset.a,b.dataset.b);
  else if(act==='link-yes'){b.disabled=true;await saveLink(b.dataset.a,b.dataset.b);await offerCard(b.dataset.a,b.dataset.b);await afterLink(b.dataset.b,'한 장으로 연결했어요.')}
  else if(act==='link-no'){notSame.push(pairKey(b.dataset.a,b.dataset.b));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}await afterLink(b.dataset.b,'다른 사람으로 표시했어요.')}
- else if(act==='link-off'){b.disabled=true;await saveLink(b.dataset.id,null);await offerCard(b.dataset.id,null);await afterLink(b.dataset.member,'연결을 풀었어요.')}
+ else if(act==='link-off'){b.disabled=true;await unlinkCard(b.dataset.id);await afterLink(b.dataset.member,'연결을 풀었어요.')}
  else if(act==='written-edit'){const card=allCards.find(c=>c.manual&&c.id===b.dataset.id);if(card&&canEditCard(card)){close();editManual(card)}}
  else if(act==='claim-ask')askClaim(b.dataset.id);
  else if(act==='claim-no'){notSame.push(pairKey(b.dataset.id,user.id));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}close();render()}
- else if(act==='offer-no'){b.disabled=true;const {error}=await client.rpc('decline_card',{manual:b.dataset.id});if(error)throw error;offers.delete(b.dataset.id);notSame.push(pairKey(b.dataset.id,user.id));try{localStorage.setItem('pfy-not-same',JSON.stringify(notSame))}catch{}close();await askOffer()}
+ else if(act==='people-link')askWho(b.dataset.id,b.dataset.group,b.dataset.name);
+ else if(act==='people-link-yes'){b.disabled=true;await peopleLink(document.querySelector('[name=who]:checked').value,b.dataset.id,b.dataset.group)}
+ else if(act==='people-unlink'){b.disabled=true;await peopleLink(b.dataset.card,null,b.dataset.group)}
  else if(act==='put-out'){const g=groups.find(x=>x.id===b.dataset.group);if(g)askPutOut(g,b.dataset.id,b.dataset.name)}
  else if(act==='put-out-yes'){b.disabled=true;const {error}=await client.rpc('remove_group_member',{target:b.dataset.group,person:b.dataset.id});if(error)throw error;await load();await showPeople(groups.find(x=>x.id===b.dataset.group))}
  else if(act==='write-one'||act==='write-many')writeMode(act==='write-many');
  else if(act==='add-me')addMe(selected);
  else if(act==='people-me'){if(prayers.length){close();editPrayers(true);scrollTo(0,0)}else addMe(b.dataset.id)}
- else if(act==='claim-yes'){b.disabled=true;if(b.dataset.group&&selected!==b.dataset.group)await openPrayer(b.dataset.group);const {data,error}=await client.rpc('claim_card',{manual:b.dataset.id});if(error)throw error;if(data==='ok'&&$('#prayer-form')){await refreshClaims();await bringIntoForm(b.dataset.id)}else if(data==='ok'){await afterClaim('u:'+user.id);const extra=writtenForMe(b.dataset.id);if(extra.length){await bring(extra,b.dataset.id);editPrayers(true);scrollTo(0,0)}}else{b.disabled=false;$('#form-error').textContent=data==='taken'?'다른 분이 이미 본인으로 연결한 카드예요.':'이 그룹에서는 이미 다른 카드가 나로 연결돼 있어요.'}}
+ else if(act==='claim-yes'){b.disabled=true;if(b.dataset.group&&selected!==b.dataset.group)await openPrayer(b.dataset.group);const {data,error}=await client.rpc('claim_card',{manual:b.dataset.id});if(error)throw error;if(data==='ok'&&$('#prayer-form')){await refreshClaims();await bringIntoForm(b.dataset.id)}else if(data==='ok'){await afterClaim('u:'+user.id);const extra=writtenForMe(b.dataset.id);if(extra.length){await bring(extra,b.dataset.id);editPrayers(true);scrollTo(0,0)}}else if(b.dataset.offer){offers.delete(b.dataset.id);close()}else{b.disabled=false;$('#form-error').textContent=data==='taken'?'다른 분이 이미 본인으로 연결한 카드예요.':'이 그룹에서는 이미 다른 카드가 나로 연결돼 있어요.'}}
  else if(act==='guide-go')turnGuide(Number(b.dataset.step));
  else if(act==='guide-skip'){markGuideSeen();askLogin()}
  else if(act==='my-links'){b.disabled=true;try{await showMyLinks()}finally{b.disabled=false}}
@@ -1106,7 +1131,7 @@ document.addEventListener('click',async e=>{
  else if(act==='rename-member')renameMember(cards[cardIndex]);
  else if(act==='organize-edit'){const card=allCards.find(c=>c.manual&&c.id===b.dataset.id);if(card&&canEditCard(card))editFromOrganize(()=>editManual(card))}
  else if(act==='organize-me')editFromOrganize(()=>editPrayers(true));
- else if(act==='manual-add'){const g=groups.find(x=>x.id===selected), list=g&&g.id===myList()?.id;organizeAt=scrollY;if(menuOpen){menuOpen=false;render()}modal(`${head('기도할 사람 추가')}<form id="manual-form"><label class="field" for="manual-name">이름 (비워도 돼요)</label><input class="input" id="manual-name" maxlength="80"><label class="field" for="manual-prayers">기도제목</label><textarea class="input" id="manual-prayers" required placeholder="한 줄에 하나씩 입력하거나 붙여넣기"></textarea>${!g||list?'':g.leader_id===user.id?`<div class="viewers"><fieldset><legend>누가 볼 수 있나요?</legend><label><input type="radio" name="see" value="1" checked><span>그룹원과 함께</span></label><label><input type="radio" name="see" value=""><span>나만 보기</span></label></fieldset></div>`:`<p class="hint">${esc(g.name)}에서 나만 볼 수 있어요. 다른 그룹원에게는 보이지 않아요.</p>`}<div class="form-actions"><button class="btn">저장</button></div></form>`)}
+ else if(act==='manual-add'){const g=groups.find(x=>x.id===selected), list=g&&g.id===myList()?.id;organizeAt=scrollY;if(menuOpen){menuOpen=false;render()}modal(`${head('기도할 사람 추가')}<form id="manual-form"><label class="field" for="manual-name">이름 (비워도 돼요)</label><input class="input" id="manual-name" maxlength="80"><label class="field" for="manual-prayers">기도제목</label><textarea class="input" id="manual-prayers" required placeholder="한 줄에 하나씩 입력하거나 붙여넣기"></textarea>${!g||list?'':g.leader_id===user.id?`<div class="viewers"><fieldset><legend>누가 볼 수 있나요?</legend><label><input type="radio" name="see" value="1" checked><span>함께 보기</span></label><label><input type="radio" name="see" value=""><span>나만 보기</span></label></fieldset></div>`:`<p class="hint">${esc(g.name)}에서 나만 볼 수 있어요. 다른 그룹원에게는 보이지 않아요.</p>`}<div class="form-actions"><button class="btn">저장</button></div></form>`)}
  else if(act==='copy'||act==='copy-code'){
   const field=$(act==='copy-code'?'.invite-code':'.invite-field');
   try{
